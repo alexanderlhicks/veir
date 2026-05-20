@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1778861969836,
+  "lastUpdate": 1779284525545,
   "repoUrl": "https://github.com/alexanderlhicks/veir",
   "entries": {
     "VeIR Benchmarks": [
@@ -624,6 +624,184 @@ window.BENCHMARK_DATA = {
             "value": 827000,
             "unit": "ns",
             "extra": "count=1000 pc=100 iterations=5 median_rewrite=0.000827s"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "74881848+nchappe@users.noreply.github.com",
+            "name": "nchappe",
+            "username": "nchappe"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4c0e1d20da022c536c3eeecb9fdf374469816c8c",
+          "message": "Parse a few basic RISCV branching operations (#609)\n\nThis is based on the xDSL riscv_cf dialect:\nhttps://docs.xdsl.dev/reference/dialects/riscv_cf/",
+          "timestamp": "2026-05-20T09:05:25Z",
+          "tree_id": "29915422d3624a5f04920bf8dc4feeec1eb83ec5",
+          "url": "https://github.com/alexanderlhicks/veir/commit/4c0e1d20da022c536c3eeecb9fdf374469816c8c"
+        },
+        "date": 1779284510183,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "add-fold-worklist/create",
+            "value": 1890500,
+            "range": "± 95022",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=16 median=0.001890500s stddev=0.000095022s cv=4.9613%"
+          },
+          {
+            "name": "add-fold-worklist/rewrite",
+            "value": 3456000,
+            "range": "± 95415",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=16 median=0.003456000s stddev=0.000095415s cv=2.7476%"
+          },
+          {
+            "name": "add-fold-worklist-local/create",
+            "value": 1904000,
+            "range": "± 80544",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.001904s stddev=0.000080544s cv=4.1806%"
+          },
+          {
+            "name": "add-fold-worklist-local/rewrite",
+            "value": 2885000,
+            "range": "± 41587",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.002885s stddev=0.000041587s cv=1.4355%"
+          },
+          {
+            "name": "add-zero-worklist/create",
+            "value": 1897000,
+            "range": "± 93256",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.001897s stddev=0.000093256s cv=4.8264%"
+          },
+          {
+            "name": "add-zero-worklist/rewrite",
+            "value": 2186000,
+            "range": "± 76591",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.002186s stddev=0.000076591s cv=3.4591%"
+          },
+          {
+            "name": "add-zero-reuse-worklist/create",
+            "value": 1569000,
+            "range": "± 20652",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.001569s stddev=0.000020652s cv=1.3179%"
+          },
+          {
+            "name": "add-zero-reuse-worklist/rewrite",
+            "value": 1733000,
+            "range": "± 21679",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.001733s stddev=0.000021679s cv=1.2416%"
+          },
+          {
+            "name": "mul-two-worklist/create",
+            "value": 1880000,
+            "range": "± 50048",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.001880s stddev=0.000050048s cv=2.6250%"
+          },
+          {
+            "name": "mul-two-worklist/rewrite",
+            "value": 4829000,
+            "range": "± 52022",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.004829s stddev=0.000052022s cv=1.0785%"
+          },
+          {
+            "name": "add-fold-forwards/create",
+            "value": 1900000,
+            "range": "± 20789",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.001900s stddev=0.000020789s cv=1.0989%"
+          },
+          {
+            "name": "add-fold-forwards/rewrite",
+            "value": 2761000,
+            "range": "± 27289",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.002761s stddev=0.000027289s cv=0.9915%"
+          },
+          {
+            "name": "add-zero-forwards/create",
+            "value": 1984500,
+            "range": "± 97506",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=6 median=0.001984500s stddev=0.000097506s cv=4.8892%"
+          },
+          {
+            "name": "add-zero-forwards/rewrite",
+            "value": 1751500,
+            "range": "± 9888",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=6 median=0.001751500s stddev=0.000009888s cv=0.5638%"
+          },
+          {
+            "name": "add-zero-reuse-forwards/create",
+            "value": 1582000,
+            "range": "± 64361",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.001582s stddev=0.000064361s cv=4.0216%"
+          },
+          {
+            "name": "add-zero-reuse-forwards/rewrite",
+            "value": 1449000,
+            "range": "± 36348",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.001449s stddev=0.000036348s cv=2.5064%"
+          },
+          {
+            "name": "mul-two-forwards/create",
+            "value": 1907500,
+            "range": "± 94783",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=8 median=0.001907500s stddev=0.000094783s cv=4.8703%"
+          },
+          {
+            "name": "mul-two-forwards/rewrite",
+            "value": 3303000,
+            "range": "± 118905",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=8 median=0.003303000s stddev=0.000118905s cv=3.5499%"
+          },
+          {
+            "name": "add-zero-reuse-first/create",
+            "value": 1572500,
+            "range": "± 52267",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=30 median=0.001572500s stddev=0.000052267s cv=3.2711%"
+          },
+          {
+            "name": "add-zero-reuse-first/rewrite",
+            "value": 9000,
+            "range": "± 1800",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=30 median=0.000009000s stddev=0.000001800s cv=18.0000%"
+          },
+          {
+            "name": "add-zero-lots-of-reuse-first/create",
+            "value": 1564000,
+            "range": "± 77018",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.001564s stddev=0.000077018s cv=4.7802%"
+          },
+          {
+            "name": "add-zero-lots-of-reuse-first/rewrite",
+            "value": 755000,
+            "range": "± 10359",
+            "unit": "ns",
+            "extra": "count=1000 pc=100 samples=5 median=0.000755s stddev=0.000010359s cv=1.3659%"
           }
         ]
       }
