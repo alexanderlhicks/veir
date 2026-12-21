@@ -41,8 +41,10 @@ open Veir.Data
 -- coefficient reduced modulo 6.
 #guard ((2 : PrimeField 6)⁻¹).val = 1
 #guard ((4 : PrimeField 6)⁻¹).val = 5
--- Modulo 9 the power `2 ^ (9 - 2)` is not an inverse of 2, and `2⁻¹` is. See `PrimeField.inv`.
-#guard (2 : PrimeField 9)⁻¹ ≠ 2 ^ (9 - 2) ∧ (2 : PrimeField 9) * 2⁻¹ = 1
+-- Modulo 9 the power `2 ^ (9 - 2)` is 2, and `2 * 2 = 4` fails the llzk-lib assertion
+-- `mod(f * result, p) == 1`. `2⁻¹` is 5, an inverse of 2. See `PrimeField.inv`.
+#guard (2 : PrimeField 9) ^ (9 - 2) = 2 ∧ (2 : PrimeField 9) * 2 ^ (9 - 2) = 4
+#guard (2 : PrimeField 9)⁻¹ = 5 ∧ (2 : PrimeField 9) * 2⁻¹ = 1
 
 /--
 Checks every element `a` of `PrimeField p`. The inverse of zero is zero. For `a ≠ 0`,

@@ -15,13 +15,14 @@ llzk-lib defines links to the code it follows. There are three differences.
 
 * llzk-lib assigns no value to the inverse of zero and to division by zero. Here both are zero,
   as `Lean.Grind.Field` requires.
-* llzk-lib computes the inverse of `a` as `a ^ (p - 2)`, and here the extended Euclidean
-  algorithm computes it.
+* llzk-lib computes the inverse of `a` as `a ^ (p - 2)` and asserts that its product with `a`
+  is 1 modulo `p`. Here the extended Euclidean algorithm computes it.
 * llzk-lib accepts every modulus of at least 2 and does not check that it is prime. Here every
   operation computes for every modulus `p ≠ 0`.
 
 The docstring of `PrimeField.inv` states when the two inverses agree, for a prime and for a
-composite modulus, and links to the llzk-lib code.
+composite modulus. It also states when the llzk-lib assertion fails, and links to the llzk-lib
+code.
 
 The modulus is a parameter, and no operation takes a primality proof. A modulus that is read at
 run time therefore needs only a proof of `p ≠ 0`. Primality is the class `IsPrime p`. Only the
