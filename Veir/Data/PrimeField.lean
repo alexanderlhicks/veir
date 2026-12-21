@@ -11,7 +11,8 @@ LLZK `felt` dialect a definition that does not depend on the IR. An element stor
 representative in `[0, p)` as a `Fin p`, and `PrimeField.val` returns that representative.
 
 The operations follow llzk-lib at commit `77d393690`. The docstring of each operation that
-llzk-lib defines links to the code it follows. There are three differences.
+llzk-lib defines states what llzk-lib does. The module docstring of `Veir.Data.PrimeField.Basic`
+links to that code. There are three differences.
 
 * llzk-lib assigns no value to the inverse of zero and to division by zero. Here both are zero,
   as `Lean.Grind.Field` requires.
@@ -21,8 +22,7 @@ llzk-lib defines links to the code it follows. There are three differences.
   operation computes for every modulus `p ≠ 0`.
 
 The docstring of `PrimeField.inv` states when the two inverses agree, for a prime and for a
-composite modulus. It also states when the llzk-lib assertion fails, and links to the llzk-lib
-code.
+composite modulus. It also states when the llzk-lib assertion fails.
 
 The modulus is a parameter, and no operation takes a primality proof. A modulus that is read at
 run time therefore needs only a proof of `p ≠ 0`. Primality is the class `IsPrime p`. Only the

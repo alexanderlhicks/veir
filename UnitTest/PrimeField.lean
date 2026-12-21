@@ -48,8 +48,8 @@ open Veir.Data
 
 /--
 Checks every element `a` of `PrimeField p`. The inverse of zero is zero. For `a ≠ 0`,
-`a * a⁻¹ = 1` and `a⁻¹` is the Fermat inverse `a ^ (p - 2)` that llzk-lib computes. The docstring
-of `PrimeField.inv` links to the llzk-lib code.
+`a * a⁻¹ = 1` and `a⁻¹` is the Fermat inverse `a ^ (p - 2)` that llzk-lib computes. The module
+docstring of `Veir.Data.PrimeField.Basic` links to the llzk-lib code.
 -/
 def checkInverses (p : Nat) : String :=
   if h : p = 0 then "the modulus is zero" else

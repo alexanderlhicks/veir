@@ -6,6 +6,39 @@ module
 Defines `IsPrime`, the type `PrimeField p` of integers modulo `p`, and its operations. Every
 operation computes for every modulus `p ≠ 0` and takes no primality proof. The laws are in
 `Veir.Data.PrimeField.Lemmas`.
+
+## llzk-lib sources
+
+The docstring of each operation states what llzk-lib at commit `77d393690` does. These are the
+permalinks to that code, by operation.
+
+`add`, `sub` and `mul`, the folds of `felt.add`, `felt.sub` and `felt.mul`:
+https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L153-L161
+https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L163-L171
+https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L173-L181
+
+`neg`, the fold of `felt.neg`:
+https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L318-L326
+
+`pow`, the function `modExp` and the fold of `felt.pow`:
+https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Util/DynamicAPIntHelper.cpp#L224-L243
+https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L183-L192
+
+`ofInt`, the documentation of `felt.const` and the function `Field::reduce`:
+https://github.com/project-llzk/llzk-lib/blob/77d393690/include/llzk/Dialect/Felt/IR/Ops.td#L96-L100
+https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Util/Field.cpp#L151-L157
+
+`inv`, the functions `Field::inv` and `modInversePrime` and the fold of `felt.inv`:
+https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Util/Field.cpp#L161
+https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Util/DynamicAPIntHelper.cpp#L245-L252
+https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L328-L334
+
+`div`, the fold of `felt.div` and its documentation:
+https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L194-L203
+https://github.com/project-llzk/llzk-lib/blob/77d393690/include/llzk/Dialect/Felt/IR/Ops.td#L178
+
+The modulus, which `Field::addField` checks to be at least 2:
+https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Util/Field.cpp#L98-L106
 -/
 
 public section
@@ -59,8 +92,7 @@ variable {p : Nat}
 def val (a : PrimeField p) : Nat := a.toFin.val
 
 /--
-The sum `(a.val + b.val) % p`. `felt.add` folds to `reduce(lhs + rhs)`:
-https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L153-L161
+The sum `(a.val + b.val) % p`. `felt.add` folds to `reduce(lhs + rhs)`.
 -/
 def add (a b : PrimeField p) : PrimeField p := ⟨a.toFin + b.toFin⟩
 
@@ -68,16 +100,14 @@ instance : Add (PrimeField p) := ⟨add⟩
 
 /--
 The difference, with representative `(p - b.val + a.val) % p`. `felt.sub` folds to
-`reduce(lhs - rhs)`:
-https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L163-L171
+`reduce(lhs - rhs)`.
 -/
 def sub (a b : PrimeField p) : PrimeField p := ⟨a.toFin - b.toFin⟩
 
 instance : Sub (PrimeField p) := ⟨sub⟩
 
 /--
-The product `(a.val * b.val) % p`. `felt.mul` folds to `reduce(lhs * rhs)`:
-https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L173-L181
+The product `(a.val * b.val) % p`. `felt.mul` folds to `reduce(lhs * rhs)`.
 -/
 def mul (a b : PrimeField p) : PrimeField p := ⟨a.toFin * b.toFin⟩
 
@@ -85,8 +115,7 @@ instance : Mul (PrimeField p) := ⟨mul⟩
 
 /--
 The additive inverse, with representative `(p - a.val) % p`. The negation of zero is zero.
-`felt.neg` folds to `reduce(-val)`:
-https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L318-L326
+`felt.neg` folds to `reduce(-val)`.
 -/
 def neg (a : PrimeField p) : PrimeField p := ⟨-a.toFin⟩
 
@@ -94,12 +123,10 @@ instance : Neg (PrimeField p) := ⟨neg⟩
 
 /--
 The power `a.val ^ n % p` with a natural-number exponent, computed by `Nat.powMod`. As in
-`modExp` of llzk-lib, `a ^ 0 = 1` for every `a`, zero included, unless `p = 1`:
-https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Util/DynamicAPIntHelper.cpp#L224-L243
+`modExp` of llzk-lib, `a ^ 0 = 1` for every `a`, zero included, unless `p = 1`.
 
 `felt.pow` takes its exponent as a field element and folds to `modExp` on its representative.
-The caller passes `b.val` as `n`:
-https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L183-L192
+The caller passes `b.val` as `n`.
 -/
 def pow (a : PrimeField p) (n : Nat) : PrimeField p := ⟨a.toFin ^ n⟩
 
@@ -112,9 +139,7 @@ def ofNat (p : Nat) [NeZero p] (n : Nat) : PrimeField p := ⟨Fin.ofNat p n⟩
 
 /--
 The element with representative `(i % p).toNat`, which lies in `[0, p)` also for negative `i`.
-`felt.const N` "denotes `N mod p`", and `Field::reduce` returns this representative:
-https://github.com/project-llzk/llzk-lib/blob/77d393690/include/llzk/Dialect/Felt/IR/Ops.td#L96-L100
-https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Util/Field.cpp#L151-L157
+`felt.const N` "denotes `N mod p`", and `Field::reduce` returns this representative.
 -/
 def ofInt (p : Nat) [NeZero p] (i : Int) : PrimeField p := ⟨Fin.intCast i⟩
 
@@ -135,24 +160,19 @@ llzk-lib assigns no value to the inverse of zero: `modInversePrime`, which `Fiel
 asserts a nonzero argument, and `felt.inv` does not fold on zero. For a nonzero argument `f`,
 `modInversePrime` computes `result = f^(p-2) mod p` and then asserts
 `llvm::mod(f * result, p) == 1` with the message "inverse is incorrect". It returns `result` if
-the assertion holds, and also if assertions are disabled, because then nothing checks `result`:
-https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Util/Field.cpp#L161
-https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Util/DynamicAPIntHelper.cpp#L245-L252
-https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L328-L334
+the assertion holds, and also if assertions are disabled, because then nothing checks `result`.
 
 For a prime `p` and `a ≠ 0`, `a ^ (p - 2)` is the same element as `a⁻¹`. Fermat's little theorem
 makes `a ^ (p - 2)` an inverse of `a`, and inverses are unique in every `Lean.Grind.Field`. This
 module does not prove that equality. `UnitTest/PrimeField.lean` checks it on elements of some
 prime fields.
 
-llzk-lib accepts every modulus of at least 2 and does not check that it is prime:
-https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Util/Field.cpp#L98-L106
-For a composite modulus `a ^ (p - 2)` is in general not an inverse of `a`. In that case the
-llzk-lib assertion fails if assertions are enabled. If they are disabled, llzk-lib returns
-`a ^ (p - 2)` unchecked. This happens for every nonzero `a` without an inverse, and also for some
-`a` with one. Modulo 9, for example, `2 ^ 7` is 2 and `2 * 2` is 4, but 2 has the inverse 5.
-For every `a` whose representative is coprime to `p`, `a⁻¹` is an inverse of `a`. Modulo 9,
-`2⁻¹` is 5.
+llzk-lib accepts every modulus of at least 2 and does not check that it is prime. For a composite
+modulus `a ^ (p - 2)` is in general not an inverse of `a`. In that case the llzk-lib assertion
+fails if assertions are enabled. If they are disabled, llzk-lib returns `a ^ (p - 2)` unchecked.
+This happens for every nonzero `a` without an inverse, and also for some `a` with one. Modulo 9,
+for example, `2 ^ 7` is 2 and `2 * 2` is 4, but 2 has the inverse 5. For every `a` whose
+representative is coprime to `p`, `a⁻¹` is an inverse of `a`. Modulo 9, `2⁻¹` is 5.
 -/
 def inv (a : PrimeField p) : PrimeField p := ofInt p (Nat.extendedGcd a.val p).coeffA
 
@@ -162,11 +182,9 @@ instance : Inv (PrimeField p) := ⟨inv⟩
 Field division `a * b⁻¹`. Division by zero gives zero.
 
 `felt.div` folds to `reduce(lhs * inv(rhs))` and does not fold on a zero divisor. Its `inv` is
-`Field::inv`, the llzk-lib inverse that the docstring of `PrimeField.inv` describes:
-https://github.com/project-llzk/llzk-lib/blob/77d393690/lib/Dialect/Felt/IR/Ops.cpp#L194-L203
-Its documentation states "The divisor must be non-zero.", and llzk-lib assigns no value to
-division by zero:
-https://github.com/project-llzk/llzk-lib/blob/77d393690/include/llzk/Dialect/Felt/IR/Ops.td#L178
+`Field::inv`, the llzk-lib inverse that the docstring of `PrimeField.inv` describes. The
+documentation of `felt.div` states "The divisor must be non-zero.", and llzk-lib assigns no value
+to division by zero.
 -/
 def div (a b : PrimeField p) : PrimeField p := a * b⁻¹
 
