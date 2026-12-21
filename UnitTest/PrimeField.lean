@@ -237,6 +237,10 @@ example (a : PrimeField p) : (n • a).val = n * a.val % p := by simp
 example (a : PrimeField p) : (n • a).val = n * a.val % p := by grind
 example (i : Int) (a : PrimeField p) : (i • a).val = (i * a.val % p).toNat := by simp
 example (i : Int) (a : PrimeField p) : (i • a).val = (i * a.val % p).toNat := by grind
+example : n • ofFin x = ofFin (n • x) := by simp
+example : n • ofFin x = ofFin (n • x) := by grind
+example (i : Int) : i • ofFin x = ofFin (i • x) := by simp
+example (i : Int) : i • ofFin x = ofFin (i • x) := by grind
 
 end Constructor
 

@@ -244,10 +244,16 @@ theorem val_nsmul (n : Nat) (a : PrimeField p) : (n • a).val = n * a.val % p :
   simp [nsmul_def, Nat.mod_mul_mod]
 
 @[simp, grind =]
+theorem nsmul_ofFin (n : Nat) (x : Fin p) : n • ofFin x = ofFin (n • x) := by rfl
+
+@[simp, grind =]
 theorem val_zsmul (i : Int) (a : PrimeField p) : (i • a).val = (i * a.val % p).toNat := by
   have h := val_intCast (p := p) (i * a.val)
   simp only [Ring.intCast_mul, Ring.intCast_natCast, natCast_val] at h
   simp [zsmul_def, h]
+
+@[simp, grind =]
+theorem zsmul_ofFin (i : Int) (x : Fin p) : i • ofFin x = ofFin (i • x) := by rfl
 
 /-! # Inverse and division
 
