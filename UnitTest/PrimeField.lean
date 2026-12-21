@@ -226,11 +226,10 @@ example : (ofFin x + ofFin y).toFin = x + y := by simp
 
 variable [NeZero p]
 
-example : (ofFin x)⁻¹ = ((Nat.extendedGcd x.val p).coeffA : PrimeField p) := by
-  simp [inv_ofFin]
+example : (ofFin x)⁻¹ = ((Nat.extendedGcd x.val p).coeffA : PrimeField p) := by simp
 example : (ofFin x)⁻¹ = ((Nat.extendedGcd x.val p).coeffA : PrimeField p) := by grind
 example : ofFin x / ofFin y = ofFin x * ((Nat.extendedGcd y.val p).coeffA : PrimeField p) := by
-  simp [ofFin_div_ofFin]
+  simp
 example : ofFin x / ofFin y = ofFin x * ((Nat.extendedGcd y.val p).coeffA : PrimeField p) := by
   grind
 example (a : PrimeField p) : (n • a).val = n * a.val % p := by simp
@@ -246,13 +245,29 @@ end Constructor
 
 /-! ## `simp` proves the field laws for an element destructured by `cases`
 
-`simp` does not unfold `⁻¹` on `ofFin x`, so `mul_inv_cancel` and `inv_inv` still apply.
+`simp` rewrites `(ofFin x)⁻¹` with `inv_ofFin` and then applies `mul_inv_cancel_ofFin` and
+`inv_inv_ofFin`. This also holds when `(ofFin x)⁻¹` appears only during simplification, from a
+named operation or from a hypothesis.
 -/
 
-example (p : Nat) [IsPrime p] (a : PrimeField p) (h : a ≠ 0) : a * a⁻¹ = 1 := by
+section Cases
+
+variable (p : Nat) [IsPrime p]
+
+example (a : PrimeField p) (h : a ≠ 0) : a * a⁻¹ = 1 := by
   cases a with | ofFin x => simp [h]
-example (p : Nat) [IsPrime p] (a : PrimeField p) : a⁻¹⁻¹ = a := by
+example (a : PrimeField p) : a⁻¹⁻¹ = a := by
   cases a with | ofFin x => simp
+example (a : PrimeField p) (h : a ≠ 0) : a.mul a.inv = 1 := by
+  cases a with | ofFin x => simp [h]
+example (a : PrimeField p) : a.inv.inv = a := by
+  cases a with | ofFin x => simp
+example (a b : PrimeField p) (h : a ≠ 0) (hb : b = a) : a * b⁻¹ = 1 := by
+  cases a with | ofFin x => simp [h, hb]
+example (a b : PrimeField p) (hb : b = a⁻¹) : b⁻¹ = a := by
+  cases a with | ofFin x => simp [hb]
+
+end Cases
 
 /-! ## `simp` rewrites the named operations to notation and computes their representatives -/
 

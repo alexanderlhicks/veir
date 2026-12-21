@@ -11,17 +11,19 @@ The lemma API of the operations of `Veir.Data.PrimeField.Basic` and the instance
 The instances give `grind` the ring and field laws.
 
 The `val_*` lemmas give the canonical representative of a sum, difference, product, negation,
-power with a natural exponent, cast, numeral and scalar multiple. The `ofFin` lemmas compute the
-sum, difference, product, negation, power with a natural exponent and scalar multiples of
-elements `ofFin x`, as `simp` and `grind` lemmas. `inv_ofFin` and `ofFin_div_ofFin` rewrite the
-inverse and the quotient of such elements to the integer cast of a Bézout coefficient, as `grind`
-lemmas only.
+power with a natural exponent, cast, numeral and scalar multiple. The `ofFin` lemmas are `simp`
+and `grind` lemmas. They compute the sum, difference, product, negation, power with a natural
+exponent, scalar multiples, inverse and quotient of elements `ofFin x`. `inv_ofFin` and
+`ofFin_div_ofFin` rewrite the inverse and the quotient to the integer cast of a Bézout
+coefficient.
 
 No `val_*` lemma covers the inverse, the quotient or the power with an integer exponent. For
 these operations the file proves laws: `inv_zero`, `inv_one`, `div_zero`, `div_eq_mul_inv` and
 `mul_inv_cancel_of_coprime` for every `p ≠ 0`, and `mul_inv_cancel`, `inv_inv` and `div_eq_iff`
-for a prime `p`. `zpow_natCast`, `zpow_negSucc` and `zpow_neg_natCast` rewrite a power with an
-integer exponent to a power with a natural exponent or to the inverse of such a power.
+for a prime `p`. `mul_inv_cancel_ofFin` and `inv_inv_ofFin` state `mul_inv_cancel` and `inv_inv`
+for an element `ofFin x` on the Bézout cast that `inv_ofFin` gives. `zpow_natCast`,
+`zpow_negSucc` and `zpow_neg_natCast` rewrite a power with an integer exponent to a power with a
+natural exponent or to the inverse of such a power.
 -/
 
 public section
@@ -269,10 +271,11 @@ theorem zsmul_ofFin (i : Int) (x : Fin p) : i • ofFin x = ofFin (i • x) := b
 
 /-! # Inverse and division
 
-`inv_ofFin` and `ofFin_div_ofFin` are `grind` lemmas but not `simp` lemmas. They unfold `⁻¹` on
-the constructor `ofFin x` into the integer cast of a Bézout coefficient. As `simp` lemmas they
-would rewrite `(ofFin x)⁻¹` before `mul_inv_cancel`, `inv_inv` or `div_eq_iff` applies, and so
-`simp` could not prove the field laws for an element destructured by `cases`.
+`inv_ofFin` and `ofFin_div_ofFin` unfold `⁻¹` and `/` on the constructor `ofFin x` into the
+integer cast of a Bézout coefficient. `simp` rewrites `(ofFin x)⁻¹` with `inv_ofFin` before it
+visits the enclosing term, so `mul_inv_cancel` and `inv_inv` do not match `ofFin x * (ofFin x)⁻¹`
+and `(ofFin x)⁻¹⁻¹`. The `simp` lemmas `mul_inv_cancel_ofFin` and `inv_inv_ofFin` in the section
+"Field laws" state these two laws on the integer cast.
 -/
 
 @[simp, grind =]
@@ -287,11 +290,11 @@ private theorem inv_def (a : PrimeField p) :
 @[grind =]
 theorem div_eq_mul_inv (a b : PrimeField p) : a / b = a * b⁻¹ := by rfl
 
-@[grind =]
+@[simp, grind =]
 theorem inv_ofFin (x : Fin p) :
     (ofFin x)⁻¹ = ((Nat.extendedGcd x.val p).coeffA : PrimeField p) := by rfl
 
-@[grind =]
+@[simp, grind =]
 theorem ofFin_div_ofFin (x y : Fin p) :
     ofFin x / ofFin y = ofFin x * ((Nat.extendedGcd y.val p).coeffA : PrimeField p) := by rfl
 
@@ -370,6 +373,18 @@ theorem zero_ne_one : (0 : PrimeField p) ≠ 1 := by
 theorem inv_inv (a : PrimeField p) : a⁻¹⁻¹ = a := by
   -- `+splitImp` lets `grind` split on `a = 0` and on `a⁻¹ = 0`, the hypotheses of the two facts.
   grind +splitImp [mul_inv_cancel (a := a), mul_inv_cancel (a := a⁻¹)]
+
+/-- `mul_inv_cancel` for `a = ofFin x`, with `(ofFin x)⁻¹` rewritten by `inv_ofFin`. -/
+@[simp]
+theorem mul_inv_cancel_ofFin {x : Fin p} (h : ofFin x ≠ 0) :
+    ofFin x * ((Nat.extendedGcd x.val p).coeffA : PrimeField p) = 1 :=
+  mul_inv_cancel h
+
+/-- `inv_inv` for `a = ofFin x`, with `(ofFin x)⁻¹` rewritten by `inv_ofFin`. -/
+@[simp]
+theorem inv_inv_ofFin (x : Fin p) :
+    ((Nat.extendedGcd x.val p).coeffA : PrimeField p)⁻¹ = ofFin x :=
+  inv_inv (ofFin x)
 
 /-- `PrimeField p` is a field for every prime `p`, with `0⁻¹ = 0` and `a / 0 = 0`. -/
 instance instField : Field (PrimeField p) where
