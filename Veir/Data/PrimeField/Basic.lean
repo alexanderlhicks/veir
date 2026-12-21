@@ -181,8 +181,8 @@ instance : Inv (PrimeField p) := ⟨inv⟩
 /--
 Field division `a * b⁻¹`. Division by zero gives zero.
 
-`felt.div` folds to `reduce(lhs * inv(rhs))` and does not fold on a zero divisor. Its `inv` is
-`Field::inv`, the llzk-lib inverse that the docstring of `PrimeField.inv` describes. The
+`felt.div` folds to `reduce(lhs * inv(rhs))` and does not fold when the divisor is zero. Its
+`inv` is `Field::inv`, the llzk-lib inverse that the docstring of `PrimeField.inv` describes. The
 documentation of `felt.div` states "The divisor must be non-zero.", and llzk-lib assigns no value
 to division by zero.
 -/
