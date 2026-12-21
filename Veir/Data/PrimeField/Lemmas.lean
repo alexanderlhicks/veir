@@ -6,10 +6,22 @@ import all Veir.Data.PrimeField.Basic
 /-!
 # Laws of `PrimeField`
 
-The lemma API of each operation of `Veir.Data.PrimeField.Basic`. After it come the instances
+The lemma API of the operations of `Veir.Data.PrimeField.Basic` and the instances
 `Lean.Grind.CommRing` and `Lean.Grind.IsCharP` for `p ≠ 0` and `Lean.Grind.Field` for a prime `p`.
-The instances give `grind` the ring and field laws. The `val_*` lemmas give the canonical
-representative of each result. The `ofFin` lemmas compute each operation on elements `ofFin x`.
+The instances give `grind` the ring and field laws.
+
+The `val_*` lemmas give the canonical representative of a sum, difference, product, negation,
+power with a natural exponent, cast, numeral and scalar multiple. The `ofFin` lemmas compute the
+sum, difference, product, negation, power with a natural exponent and scalar multiples of
+elements `ofFin x`, as `simp` and `grind` lemmas. `inv_ofFin` and `ofFin_div_ofFin` rewrite the
+inverse and the quotient of such elements to the integer cast of a Bézout coefficient, as `grind`
+lemmas only.
+
+No `val_*` lemma covers the inverse, the quotient or the power with an integer exponent. For
+these operations the file proves laws: `inv_zero`, `inv_one`, `div_zero`, `div_eq_mul_inv` and
+`mul_inv_cancel_of_coprime` for every `p ≠ 0`, and `mul_inv_cancel`, `inv_inv` and `div_eq_iff`
+for a prime `p`. `zpow_natCast`, `zpow_negSucc` and `zpow_neg_natCast` rewrite a power with an
+integer exponent to a power with a natural exponent or to the inverse of such a power.
 -/
 
 public section
