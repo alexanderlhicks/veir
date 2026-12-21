@@ -9,7 +9,7 @@ import all Veir.Data.PrimeField.Basic
 The lemma API of each operation of `Veir.Data.PrimeField.Basic`. After it come the instances
 `Lean.Grind.CommRing` and `Lean.Grind.IsCharP` for `p ≠ 0` and `Lean.Grind.Field` for a prime `p`.
 The instances give `grind` the ring and field laws. The `val_*` lemmas give the canonical
-representative of each result.
+representative of each result. The `ofFin` lemmas compute each operation on elements `ofFin x`.
 -/
 
 public section
@@ -32,18 +32,28 @@ variable {p : Nat}
 
 /-! # Reduction to `Fin p`
 
-Inside this file `grind` proves an equation of `PrimeField p` from the same equation of `Fin p`.
-It applies extensionality of the structure and moves `toFin` inside each operation.
+`grind` moves `toFin` inside each operation. Inside this file it then proves an equation of
+`PrimeField p` from the same equation of `Fin p` by extensionality of the structure. The lemmas
+are not `simp` lemmas. The `simp` normal form of a representative is `val`, and the `val_*`
+lemmas compute it.
 -/
 
-private theorem toFin_add (a b : PrimeField p) : (a + b).toFin = a.toFin + b.toFin := by rfl
-private theorem toFin_sub (a b : PrimeField p) : (a - b).toFin = a.toFin - b.toFin := by rfl
-private theorem toFin_mul (a b : PrimeField p) : (a * b).toFin = a.toFin * b.toFin := by rfl
-private theorem toFin_neg (a : PrimeField p) : (-a).toFin = -a.toFin := by rfl
-private theorem toFin_pow (a : PrimeField p) (n : Nat) : (a ^ n).toFin = a.toFin ^ n := by rfl
+@[grind =]
+theorem toFin_add (a b : PrimeField p) : (a + b).toFin = a.toFin + b.toFin := by rfl
+
+@[grind =]
+theorem toFin_sub (a b : PrimeField p) : (a - b).toFin = a.toFin - b.toFin := by rfl
+
+@[grind =]
+theorem toFin_mul (a b : PrimeField p) : (a * b).toFin = a.toFin * b.toFin := by rfl
+
+@[grind =]
+theorem toFin_neg (a : PrimeField p) : (-a).toFin = -a.toFin := by rfl
+
+@[grind =]
+theorem toFin_pow (a : PrimeField p) (n : Nat) : (a ^ n).toFin = a.toFin ^ n := by rfl
 
 attribute [local grind ext] PrimeField
-attribute [local grind =] toFin_add toFin_sub toFin_mul toFin_neg toFin_pow
 
 /-! # Canonical representatives -/
 
@@ -74,11 +84,17 @@ theorem val_add (a b : PrimeField p) : (a + b).val = (a.val + b.val) % p := by
   grind [val]
 
 @[simp, grind =]
+theorem ofFin_add_ofFin (x y : Fin p) : ofFin x + ofFin y = ofFin (x + y) := by rfl
+
+@[simp, grind =]
 theorem sub_eq (a b : PrimeField p) : a.sub b = a - b := by rfl
 
 @[simp, grind =]
 theorem val_sub (a b : PrimeField p) : (a - b).val = (p - b.val + a.val) % p := by
   grind [val]
+
+@[simp, grind =]
+theorem ofFin_sub_ofFin (x y : Fin p) : ofFin x - ofFin y = ofFin (x - y) := by rfl
 
 @[simp, grind =]
 theorem mul_eq (a b : PrimeField p) : a.mul b = a * b := by rfl
@@ -88,11 +104,17 @@ theorem val_mul (a b : PrimeField p) : (a * b).val = (a.val * b.val) % p := by
   grind [val]
 
 @[simp, grind =]
+theorem ofFin_mul_ofFin (x y : Fin p) : ofFin x * ofFin y = ofFin (x * y) := by rfl
+
+@[simp, grind =]
 theorem neg_eq (a : PrimeField p) : a.neg = -a := by rfl
 
 @[simp, grind =]
 theorem val_neg (a : PrimeField p) : (-a).val = (p - a.val) % p := by
   grind [val]
+
+@[simp, grind =]
+theorem neg_ofFin (x : Fin p) : -ofFin x = ofFin (-x) := by rfl
 
 @[simp, grind =]
 theorem pow_eq (a : PrimeField p) (n : Nat) : a.pow n = a ^ n := by rfl
@@ -112,6 +134,9 @@ info: 'Veir.Data.PrimeField.val_pow' depends on axioms: [propext, Classical.choi
 #guard_msgs in
 #print axioms val_pow
 
+@[simp, grind =]
+theorem ofFin_pow (x : Fin p) (n : Nat) : ofFin x ^ n = ofFin (x ^ n) := by rfl
+
 /-! # Casts and literals -/
 
 variable [NeZero p]
@@ -127,6 +152,8 @@ private theorem toFin_intCast (i : Int) : (i : PrimeField p).toFin = (i : Fin p)
 
 private theorem toFin_nsmul (n : Nat) (a : PrimeField p) : (n • a).toFin = n • a.toFin := by rfl
 private theorem toFin_zsmul (i : Int) (a : PrimeField p) : (i • a).toFin = i • a.toFin := by rfl
+private theorem nsmul_def (n : Nat) (a : PrimeField p) : n • a = (n : PrimeField p) * a := by rfl
+private theorem zsmul_def (i : Int) (a : PrimeField p) : i • a = (i : PrimeField p) * a := by rfl
 
 attribute [local grind =] toFin_natCast toFin_ofNat toFin_intCast toFin_nsmul toFin_zsmul
 
@@ -210,7 +237,25 @@ info: 'Veir.Data.PrimeField.instIsCharP' depends on axioms: [propext, Classical.
 theorem natCast_self : ((p : Nat) : PrimeField p) = 0 := by
   grind [Nat.mod_self]
 
-/-! # Inverse and division -/
+/-! # Scalar multiples -/
+
+@[simp, grind =]
+theorem val_nsmul (n : Nat) (a : PrimeField p) : (n • a).val = n * a.val % p := by
+  simp [nsmul_def, Nat.mod_mul_mod]
+
+@[simp, grind =]
+theorem val_zsmul (i : Int) (a : PrimeField p) : (i • a).val = (i * a.val % p).toNat := by
+  have h := val_intCast (p := p) (i * a.val)
+  simp only [Ring.intCast_mul, Ring.intCast_natCast, natCast_val] at h
+  simp [zsmul_def, h]
+
+/-! # Inverse and division
+
+`inv_ofFin` and `ofFin_div_ofFin` are `grind` lemmas but not `simp` lemmas. They unfold `⁻¹` on
+the constructor `ofFin x` into the integer cast of a Bézout coefficient. As `simp` lemmas they
+would rewrite `(ofFin x)⁻¹` before `mul_inv_cancel`, `inv_inv` or `div_eq_iff` applies, and so
+`simp` could not prove the field laws for an element destructured by `cases`.
+-/
 
 @[simp, grind =]
 theorem inv_eq (a : PrimeField p) : a.inv = a⁻¹ := by rfl
@@ -223,6 +268,14 @@ private theorem inv_def (a : PrimeField p) :
 
 @[grind =]
 theorem div_eq_mul_inv (a b : PrimeField p) : a / b = a * b⁻¹ := by rfl
+
+@[grind =]
+theorem inv_ofFin (x : Fin p) :
+    (ofFin x)⁻¹ = ((Nat.extendedGcd x.val p).coeffA : PrimeField p) := by rfl
+
+@[grind =]
+theorem ofFin_div_ofFin (x y : Fin p) :
+    ofFin x / ofFin y = ofFin x * ((Nat.extendedGcd y.val p).coeffA : PrimeField p) := by rfl
 
 @[simp, grind =]
 theorem inv_zero : (0 : PrimeField p)⁻¹ = 0 := by

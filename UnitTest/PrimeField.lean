@@ -197,14 +197,56 @@ example (p : Nat) [IsPrime p] (h : (1 : PrimeField p) = 0) : False := by grind
 example (p v : Nat) (h : v < p) : (PrimeField.ofFin ⟨v, h⟩ : PrimeField p).val = v := by simp
 example (p : Nat) (x y : Fin p) :
     (PrimeField.ofFin x + PrimeField.ofFin y).val = (y.val + x.val) % p := by grind
-example (p : Nat) (x y : Fin p) :
-    PrimeField.ofFin x * PrimeField.ofFin y = PrimeField.ofFin (x * y) := by
-  ext
-  simp [Fin.val_mul]
 example (p : Nat) (a b : PrimeField p) :
     (a + b).toFin.val = (a.toFin.val + b.toFin.val) % p := by simp
 example (p : Nat) (a b : PrimeField p) :
     (a * b).toFin.val = (b.toFin.val * a.toFin.val) % p := by grind
+
+/-! ## `simp` and `grind` compute the operations on `ofFin x` and the scalar multiples -/
+
+section Constructor
+
+open PrimeField
+
+variable (p : Nat) (x y : Fin p) (n : Nat)
+
+example : ofFin x + ofFin y = ofFin (x + y) := by simp
+example : ofFin x + ofFin y = ofFin (x + y) := by grind
+example : ofFin x - ofFin y = ofFin (x - y) := by simp
+example : ofFin x - ofFin y = ofFin (x - y) := by grind
+example : ofFin x * ofFin y = ofFin (x * y) := by simp
+example : ofFin x * ofFin y = ofFin (x * y) := by grind
+example : -ofFin x = ofFin (-x) := by simp
+example : -ofFin x = ofFin (-x) := by grind
+example : ofFin x ^ n = ofFin (x ^ n) := by simp
+example : ofFin x ^ n = ofFin (x ^ n) := by grind
+example : (ofFin x + ofFin y).toFin = x + y := by simp
+
+variable [NeZero p]
+
+example : (ofFin x)⁻¹ = ((Nat.extendedGcd x.val p).coeffA : PrimeField p) := by
+  simp [inv_ofFin]
+example : (ofFin x)⁻¹ = ((Nat.extendedGcd x.val p).coeffA : PrimeField p) := by grind
+example : ofFin x / ofFin y = ofFin x * ((Nat.extendedGcd y.val p).coeffA : PrimeField p) := by
+  simp [ofFin_div_ofFin]
+example : ofFin x / ofFin y = ofFin x * ((Nat.extendedGcd y.val p).coeffA : PrimeField p) := by
+  grind
+example (a : PrimeField p) : (n • a).val = n * a.val % p := by simp
+example (a : PrimeField p) : (n • a).val = n * a.val % p := by grind
+example (i : Int) (a : PrimeField p) : (i • a).val = (i * a.val % p).toNat := by simp
+example (i : Int) (a : PrimeField p) : (i • a).val = (i * a.val % p).toNat := by grind
+
+end Constructor
+
+/-! ## `simp` proves the field laws for an element destructured by `cases`
+
+`simp` does not unfold `⁻¹` on `ofFin x`, so `mul_inv_cancel` and `inv_inv` still apply.
+-/
+
+example (p : Nat) [IsPrime p] (a : PrimeField p) (h : a ≠ 0) : a * a⁻¹ = 1 := by
+  cases a with | ofFin x => simp [h]
+example (p : Nat) [IsPrime p] (a : PrimeField p) : a⁻¹⁻¹ = a := by
+  cases a with | ofFin x => simp
 
 /-! ## `simp` rewrites the named operations to notation and computes their representatives -/
 
