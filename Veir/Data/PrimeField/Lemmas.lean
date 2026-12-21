@@ -13,17 +13,16 @@ The instances give `grind` the ring and field laws.
 The `val_*` lemmas give the canonical representative of a sum, difference, product, negation,
 power with a natural exponent, cast, numeral and scalar multiple. The `ofFin` lemmas are `simp`
 and `grind` lemmas. They compute the sum, difference, product, negation, power with a natural
-exponent, scalar multiples, inverse and quotient of elements `ofFin x`. `inv_ofFin` and
-`ofFin_div_ofFin` rewrite the inverse and the quotient to the integer cast of a Bézout
-coefficient.
+exponent and scalar multiples of elements `ofFin x`. `inv_ofFin` and `ofFin_div_ofFin` rewrite
+the inverse and the quotient of elements `ofFin x` to the integer cast of a Bézout coefficient.
 
 No `val_*` lemma covers the inverse, the quotient or the power with an integer exponent. For
 these operations the file proves laws: `inv_zero`, `inv_one`, `div_zero`, `div_eq_mul_inv` and
 `mul_inv_cancel_of_coprime` for every `p ≠ 0`, and `mul_inv_cancel`, `inv_inv` and `div_eq_iff`
-for a prime `p`. `mul_inv_cancel_ofFin` and `inv_inv_ofFin` state `mul_inv_cancel` and `inv_inv`
-for an element `ofFin x` on the Bézout cast that `inv_ofFin` gives. `zpow_natCast`,
-`zpow_negSucc` and `zpow_neg_natCast` rewrite a power with an integer exponent to a power with a
-natural exponent or to the inverse of such a power.
+for a prime `p`. `ofFin_mul_intCast_coeffA_eq_one` and `inv_intCast_coeffA` state
+`mul_inv_cancel` and `inv_inv` for an element `ofFin x` on the Bézout cast that `inv_ofFin`
+gives. `zpow_natCast`, `zpow_negSucc` and `zpow_neg_natCast` rewrite a power with an integer
+exponent to a power with a natural exponent or to the inverse of such a power.
 -/
 
 public section
@@ -274,8 +273,8 @@ theorem zsmul_ofFin (i : Int) (x : Fin p) : i • ofFin x = ofFin (i • x) := b
 `inv_ofFin` and `ofFin_div_ofFin` unfold `⁻¹` and `/` on the constructor `ofFin x` into the
 integer cast of a Bézout coefficient. `simp` rewrites `(ofFin x)⁻¹` with `inv_ofFin` before it
 visits the enclosing term, so `mul_inv_cancel` and `inv_inv` do not match `ofFin x * (ofFin x)⁻¹`
-and `(ofFin x)⁻¹⁻¹`. The `simp` lemmas `mul_inv_cancel_ofFin` and `inv_inv_ofFin` in the section
-"Field laws" state these two laws on the integer cast.
+and `(ofFin x)⁻¹⁻¹`. The `simp` lemmas `ofFin_mul_intCast_coeffA_eq_one` and
+`inv_intCast_coeffA` in the section "Field laws" state these two laws on the integer cast.
 -/
 
 @[simp, grind =]
@@ -376,13 +375,13 @@ theorem inv_inv (a : PrimeField p) : a⁻¹⁻¹ = a := by
 
 /-- `mul_inv_cancel` for `a = ofFin x`, with `(ofFin x)⁻¹` rewritten by `inv_ofFin`. -/
 @[simp]
-theorem mul_inv_cancel_ofFin {x : Fin p} (h : ofFin x ≠ 0) :
+theorem ofFin_mul_intCast_coeffA_eq_one {x : Fin p} (h : ofFin x ≠ 0) :
     ofFin x * ((Nat.extendedGcd x.val p).coeffA : PrimeField p) = 1 :=
   mul_inv_cancel h
 
 /-- `inv_inv` for `a = ofFin x`, with `(ofFin x)⁻¹` rewritten by `inv_ofFin`. -/
 @[simp]
-theorem inv_inv_ofFin (x : Fin p) :
+theorem inv_intCast_coeffA (x : Fin p) :
     ((Nat.extendedGcd x.val p).coeffA : PrimeField p)⁻¹ = ofFin x :=
   inv_inv (ofFin x)
 

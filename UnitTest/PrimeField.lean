@@ -243,11 +243,11 @@ example (i : Int) : i • ofFin x = ofFin (i • x) := by grind
 
 end Constructor
 
-/-! ## `simp` proves the field laws for an element destructured by `cases`
+/-! ## `simp` proves `a * a⁻¹ = 1` and `a⁻¹⁻¹ = a` for an element destructured by `cases`
 
-`simp` rewrites `(ofFin x)⁻¹` with `inv_ofFin` and then applies `mul_inv_cancel_ofFin` and
-`inv_inv_ofFin`. This also holds when `(ofFin x)⁻¹` appears only during simplification, from a
-named operation or from a hypothesis.
+`simp` rewrites `(ofFin x)⁻¹` with `inv_ofFin` and then applies `ofFin_mul_intCast_coeffA_eq_one`
+and `inv_intCast_coeffA`. This also holds when `(ofFin x)⁻¹` appears only during simplification,
+from a named operation or from a hypothesis.
 -/
 
 section Cases
