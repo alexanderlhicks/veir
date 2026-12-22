@@ -151,22 +151,13 @@ end MayReturnWith
 @[simp, grind =]
 theorem mayReturnWith_true_iff (t : CTree E C R) (r : R) :
     MayReturnWith (fun _ _ => True) t r ↔ MayReturn t r := by
-  constructor
-  · intro h
-    induction h with
-    | ret => exact .ret _
-    | tau c k x _ ih => exact .tau c k x ih
-    | vis e k x _ _ ih => exact .vis e k x ih
-  · intro h
-    induction h with
-    | ret => exact .ret _
-    | tau c k x _ ih => exact .tau c k x ih
-    | vis e k x _ ih => exact .vis e k x trivial ih
+  constructor <;> intro h <;> induction h <;> grind
 
 /--
-info: 'Veir.CTree.mayReturnWith_true_iff' depends on axioms: [propext, Quot.sound]
+info: 'Veir.CTree.mayReturnWith_true_iff' depends on axioms: [propext, Classical.choice,
+Quot.sound]
 -/
-#guard_msgs in
+#guard_msgs (whitespace := lax) in
 #print axioms mayReturnWith_true_iff
 
 namespace MayReturnWith
@@ -221,8 +212,8 @@ theorem iter_induction {I : Type} {body : I → CTree E C (I ⊕ R)} {i : I} {r 
   intro t r h
   induction h with
   | ret => ?_
-  | tau _ _ x _ ih => ?_
-  | vis _ _ x hans _ ih => ?_
+  | tau _ _ _ _ ih => ?_
+  | vis _ _ _ _ _ ih => ?_
   all_goals intro s heq hs; cases s
   case' ret.ret y | tau.ret y | vis.ret y => cases y
   all_goals
@@ -234,11 +225,10 @@ theorem iter_induction {I : Type} {body : I → CTree E C (I ⊕ R)} {i : I} {r 
   case ret.ret.inr.refl => exact hs (.inr _) (.ret _)
   case tau.ret.inl.refl =>
     refine ih _ (hiter _) fun z hz => ?_
-    cases z with
-    | inl j => exact step _ j (hs (.inl _) (.ret _)) hz
-    | inr r => exact exit _ r (hs (.inl _) (.ret _)) hz
-  case tau.tau.refl => exact ih _ rfl fun z hz => hs z (.tau _ _ x hz)
-  case vis.vis.refl => exact ih _ rfl fun z hz => hs z (.vis _ _ x hans hz)
+    have := hs (.inl _) (.ret _)
+    cases z <;> grind
+  case tau.tau.refl => grind
+  case vis.vis.refl => grind
 
 /--
 info: 'Veir.CTree.MayReturnWith.iter_induction' depends on axioms: [propext, Classical.choice,
@@ -261,9 +251,7 @@ theorem iter_iff_star {I : Type} (body : I → CTree E C (I ⊕ R)) (i : I) (r :
       (fun r => ∃ j, Rel.Star _ i j ∧ MayReturnWith answers (body j) (.inr r)) (.base i)
       (fun _ _ ha hb => Rel.Star.unfold_r _ ⟨_, ha, hb⟩) (fun j _ hj hr => ⟨j, hj, hr⟩)
   · rintro ⟨j, hstar, hj⟩
-    induction hstar with
-    | base => exact (iter_iff body _ r).mpr (.inl hj)
-    | iter a b c hab _ ih => exact (iter_iff body a r).mpr (.inr ⟨b, hab, ih hj⟩)
+    induction hstar <;> grind [iter_iff]
 
 /--
 info: 'Veir.CTree.MayReturnWith.iter_iff_star' depends on axioms: [propext, Classical.choice,
