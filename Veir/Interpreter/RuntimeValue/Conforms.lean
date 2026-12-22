@@ -31,11 +31,14 @@ def Conforms (val : RuntimeValue) (ty : TypeAttr) : Prop :=
   | .addr _, ⟨.llvmPointerType _, _⟩ => True
   | .felt fieldType value, ⟨.feltType expectedType, _⟩ =>
     fieldType = expectedType ∧ FeltSemantics.IsCanonical fieldType value
-  | .tensor shape elements, ⟨.tensorType tensorType, _⟩ =>
-    ∃ h : tensorType.elementType.isType,
-      shape = tensorType.shape ∧
-      elements.size = tensorType.numElements ∧
-        ∀ i : Fin elements.size, Conforms elements[i] ⟨tensorType.elementType, h⟩
+  | .tensor shape elements, ty =>
+    match ty.val.tensorLayout? with
+    | some layout =>
+      ∃ h : layout.elementType.isType,
+        shape = layout.shape ∧
+        elements.size = layout.numElements ∧
+          ∀ i : Fin elements.size, Conforms elements[i] ⟨layout.elementType, h⟩
+    | none => False
   | .record members, ⟨.llvmStructType structType, _⟩ =>
     members.size = structType.body.size ∧
       ∀ i : Fin members.size, ∃ h : structType.body[i.val]!.isType,
@@ -47,9 +50,10 @@ termination_by val
 def decidableConforms (val : RuntimeValue) (ty : TypeAttr) : Decidable (Conforms val ty) := by
   unfold Conforms
   split <;> try infer_instance
-  · next shape elements tensorType _ =>
-      have (h) (i : Fin elements.size) := decidableConforms elements[i] ⟨tensorType.elementType, h⟩
-      infer_instance
+  · next shape elements =>
+      have (layout : TensorType) (h) (i : Fin elements.size) :=
+        decidableConforms elements[i] ⟨layout.elementType, h⟩
+      split <;> infer_instance
   · next members structType _ =>
       have (i : Fin members.size) (h) := decidableConforms members[i] ⟨structType.body[i.val]!, h⟩
       infer_instance
@@ -147,30 +151,39 @@ theorem Conforms.tensorType {runtimeValue tensorType} :
       obtain ⟨rfl, rfl⟩ := RuntimeValue.tensor.inj heq
       exact ⟨h, rfl, hsize, fun i => hall _ (Array.getElem_mem i.isLt)⟩
 
+/--
+  A value conforms to an LLVM array type of `n` elements exactly when the following conditions
+  hold. The value is a tensor of shape `#[n]` with `n` elements. The element attribute of the
+  array type is a type, and each element of the tensor conforms to it.
+-/
+@[simp, grind =]
+theorem Conforms.llvmArrayType {runtimeValue} {arrayType : LLVM.ArrayType} :
+    Conforms runtimeValue (.of LLVM.ArrayType arrayType) ↔
+    ∃ elements, runtimeValue = .tensor #[arrayType.size] elements ∧
+      elements.size = arrayType.size ∧
+      ∃ h : arrayType.type.isType,
+        ∀ e ∈ elements, Conforms e ⟨arrayType.type, h⟩ := by
+  have h : Conforms runtimeValue (.of LLVM.ArrayType arrayType) ↔ Conforms runtimeValue
+      (.of TensorType { shape := #[arrayType.size], elementType := arrayType.type }) := by
+    cases runtimeValue <;> unfold Conforms <;>
+      simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, Attribute.tensorLayout?]
+  simp [h, TensorType.numElements]
+
+/--
+  A tensor conforms to a type exactly when the following conditions hold. The type has a tensor
+  layout, and the shape of the layout is the shape of the tensor. The number of elements of the
+  tensor is the product of that shape. The element type of the layout is a type, and each element
+  of the tensor conforms to it.
+-/
 @[simp low, grind =]
 theorem Conforms.tensor {shape elements} {ty : TypeAttr} :
     Conforms (.tensor shape elements) ty ↔
-    ∃ t : TensorType, ty = .of TensorType t ∧ shape = t.shape ∧
+    ∃ t : TensorType, ty.val.tensorLayout? = some t ∧ shape = t.shape ∧
       elements.size = t.numElements ∧
       ∃ h : t.elementType.isType,
         ∀ i : Fin elements.size, Conforms elements[i] ⟨t.elementType, h⟩ := by
-  constructor
-  · intro hc
-    unfold Conforms at hc
-    split at hc <;> try contradiction
-    rename_i t _ heq
-    cases heq
-    obtain ⟨h, hshape, hsize, hall⟩ := hc
-    refine ⟨t, ?_, hshape, hsize, h, hall⟩
-    refine Eq.trans ?_ (TypeAttr.mk_of t (Attribute.isType_tensorType t))
-    exact Subtype.ext (Attribute.of_def (Attr := TensorType) t).symm
-  · rintro ⟨t, rfl, hshape, hsize, h, hall⟩
-    subst hshape
-    rw [Conforms.tensorType]
-    refine ⟨elements, rfl, hsize, h, ?_⟩
-    intro e he
-    obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp he
-    exact hall ⟨i, hi⟩
+  unfold Conforms
+  cases ty.val.tensorLayout? <;> simp
 
 /--
   A value conforms to an LLVM struct type exactly when it is a record with one member for each
@@ -184,7 +197,7 @@ theorem Conforms.llvmStructType {runtimeValue} {structType : LLVM.StructType} :
         Conforms members[i] ⟨structType.body[i.val]!, h⟩ := by
   cases runtimeValue <;> unfold Conforms <;>
     simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, reduceCtorEq, false_and,
-      exists_false]
+      exists_false, Attribute.tensorLayout?]
   next members => simp
 
 /--
