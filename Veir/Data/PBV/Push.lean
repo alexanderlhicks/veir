@@ -506,6 +506,41 @@ theorem setWidth_reverse {o w : Nat} (h : w ≤ o) (a : BitVec w) :
   rw [show o - w + i + w - o = i by omega]
   simp
 
+/-- The number of zero bits below the least significant set bit of `n`, or zero if `n = 0`. -/
+private def _root_.Nat.trailingZeros (n : Nat) : Nat :=
+  if n = 0 then 0 else if n % 2 = 0 then (n / 2).trailingZeros + 1 else 0
+decreasing_by exact Nat.div_lt_self (Nat.pos_of_ne_zero ‹_›) (by decide)
+
+private theorem _root_.Nat.testBit_trailingZeros {n : Nat} (hn : n ≠ 0) :
+    n.testBit n.trailingZeros = true := by
+  fun_induction Nat.trailingZeros n <;> grind [Nat.testBit_succ]
+
+private theorem _root_.Nat.testBit_eq_false_of_lt_trailingZeros {n i : Nat}
+    (h : i < n.trailingZeros) : n.testBit i = false := by
+  fun_induction Nat.trailingZeros n generalizing i <;> grind [Nat.testBit_succ, cases Nat]
+
+/-- Unlike `Nat.trailingZeros`, `ctz` returns the bit width on zero. -/
+private theorem _root_.BitVec.toNat_ctz (x : BitVec w) :
+    x.ctz.toNat = if x = 0 then w else x.toNat.trailingZeros := by
+  by_cases hx : x = 0
+  · simp [hx, BitVec.ctz_eq_reverse_clz, BitVec.clz_eq_iff_eq_zero.mpr,
+      BitVec.reverse_eq_zero_iff.mpr]
+  · have h1 := Nat.testBit_trailingZeros (n := x.toNat) (by simpa [BitVec.toNat_eq] using hx)
+    have h2 := BitVec.getLsbD_true_ctz_of_ne_zero hx
+    have f2 := @BitVec.getLsbD_false_of_lt_ctz w x.toNat.trailingZeros x
+    grind [BitVec.getLsbD, Nat.testBit_eq_false_of_lt_trailingZeros]
+
+/--
+info: '_private.Veir.Data.PBV.Push.0.BitVec.toNat_ctz' depends on axioms:
+  [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms BitVec.toNat_ctz
+
+@[simp] private theorem _root_.BitVec.ctz_zero : (0#w).ctz = BitVec.ofNat w w := by
+  apply BitVec.eq_of_toNat_eq
+  simp [BitVec.toNat_ctz]
+
 /-- Zero-extension keeps the trailing zeros, except for `0`, where the count is the width `w`. -/
 @[pbv_push]
 theorem setWidth_ctz {o w : Nat} (h : w ≤ o) (a : BitVec w) :
