@@ -8,4 +8,3 @@ public import Veir.Interpreter.Refinement
 public import Veir.Interpreter.CTreeInterpreter
 public import Veir.Interpreter.CTreePrimitiveRefinement
 public import Veir.Interpreter.CTreeRunner
-public import Veir.Interpreter.MayReturn
