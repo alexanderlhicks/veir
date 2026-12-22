@@ -19,6 +19,7 @@ import UnitTest.ConstantValue
 import UnitTest.Evaluate
 import UnitTest.Interp
 import UnitTest.MayReturn
+import UnitTest.MayReturnInterpreter
 import UnitTest.RuntimeValueSimp
 import UnitTest.TensorRuntimeValue
 import UnitTest.RecordRuntimeValue
