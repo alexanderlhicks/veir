@@ -36,15 +36,22 @@ def Conforms (val : RuntimeValue) (ty : TypeAttr) : Prop :=
       shape = tensorType.shape ∧
       elements.size = tensorType.numElements ∧
         ∀ i : Fin elements.size, Conforms elements[i] ⟨tensorType.elementType, h⟩
+  | .record members, ⟨.llvmStructType structType, _⟩ =>
+    members.size = structType.body.size ∧
+      ∀ i : Fin members.size, ∃ h : structType.body[i.val]!.isType,
+        Conforms members[i] ⟨structType.body[i.val]!, h⟩
   | _, _ => False
 termination_by val
 
-/-- Decide conformance recursively, including tensor sizes and element types. -/
+/-- Decide conformance recursively, including tensor sizes, tensor elements and record members. -/
 def decidableConforms (val : RuntimeValue) (ty : TypeAttr) : Decidable (Conforms val ty) := by
   unfold Conforms
   split <;> try infer_instance
   · next shape elements tensorType _ =>
       have (h) (i : Fin elements.size) := decidableConforms elements[i] ⟨tensorType.elementType, h⟩
+      infer_instance
+  · next members structType _ =>
+      have (i : Fin members.size) (h) := decidableConforms members[i] ⟨structType.body[i.val]!, h⟩
       infer_instance
 termination_by val
 
@@ -164,6 +171,43 @@ theorem Conforms.tensor {shape elements} {ty : TypeAttr} :
     intro e he
     obtain ⟨i, hi, rfl⟩ := Array.mem_iff_getElem.mp he
     exact hall ⟨i, hi⟩
+
+/--
+  A value conforms to an LLVM struct type exactly when it is a record with one member for each
+  member type of the body, and each member conforms to its member type.
+-/
+@[simp, grind =]
+theorem Conforms.llvmStructType {runtimeValue} {structType : LLVM.StructType} :
+    Conforms runtimeValue (.of LLVM.StructType structType) ↔
+    ∃ members, runtimeValue = .record members ∧ members.size = structType.body.size ∧
+      ∀ i : Fin members.size, ∃ h : structType.body[i.val]!.isType,
+        Conforms members[i] ⟨structType.body[i.val]!, h⟩ := by
+  cases runtimeValue <;> unfold Conforms <;>
+    simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, reduceCtorEq, false_and,
+      exists_false]
+  next members => simp
+
+/--
+  A record conforms exactly to the LLVM struct types whose body has one member type for each
+  member of the record, with each member conforming to its member type.
+-/
+@[simp low, grind =]
+theorem Conforms.record {members} {ty : TypeAttr} :
+    Conforms (.record members) ty ↔
+    ∃ t : LLVM.StructType, ty = .of LLVM.StructType t ∧ members.size = t.body.size ∧
+      ∀ i : Fin members.size, ∃ h : t.body[i.val]!.isType,
+        Conforms members[i] ⟨t.body[i.val]!, h⟩ := by
+  constructor
+  · intro hc
+    unfold Conforms at hc
+    by_cases hs : ∃ t h, ty = ⟨.llvmStructType t, h⟩
+    · obtain ⟨t, _, rfl⟩ := hs
+      refine ⟨t, ?_, hc⟩
+      grind [TypeAttr.of_def, Attribute.of_def]
+    · split at hc
+      all_goals grind
+  · rintro ⟨t, rfl, hc⟩
+    exact Conforms.llvmStructType.mpr ⟨members, rfl, hc⟩
 
 @[expose]
 def ArrayConforms (source : Array RuntimeValue) (target : Array TypeAttr) : Prop :=

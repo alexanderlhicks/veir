@@ -77,6 +77,27 @@ theorem RuntimeValue.isRefinedBy_tensor_other_iff {sShape : Array Nat} {xs : Arr
             ∀ i : Fin xs.size, isRefinedBy xs[i] xt[i.val]! := by
   cases tv <;> grind [RuntimeValue.isRefinedBy]
 
+/--
+  Records refine exactly when they have the same number of members and their members refine
+  pointwise.
+-/
+@[simp, grind =]
+theorem RuntimeValue.isRefinedBy_record_iff {xs ys : Array RuntimeValue} :
+    RuntimeValue.record xs ⊒ .record ys ↔ xs ⊒ ys := by
+  rw [RuntimeValue.isRefinedBy, RuntimeValue.arrayIsRefinedBy]
+  constructor
+  · rintro ⟨hsize, h⟩; exact ⟨hsize, fun i hi => by simpa [getElem!_pos, hi] using h ⟨i, hi⟩⟩
+  · rintro ⟨hsize, h⟩; exact ⟨hsize, fun i => by simpa [getElem!_pos, i.isLt] using h i i.isLt⟩
+
+/--
+  A value refines a record exactly when it is a record with the same number of members whose
+  members refine pointwise.
+-/
+@[simp low, grind =]
+theorem RuntimeValue.record_isRefinedBy_iff {xs : Array RuntimeValue} {tv : RuntimeValue} :
+    RuntimeValue.record xs ⊒ tv ↔ ∃ ys, tv = .record ys ∧ xs ⊒ ys := by
+  cases tv <;> simp [RuntimeValue.isRefinedBy]
+
 /-! ## Reflexivity  -/
 
 @[simp, grind .]
@@ -85,6 +106,9 @@ theorem RuntimeValue.isRefinedBy_refl (v : RuntimeValue) : v ⊒ v := by
   case tensor shape xs =>
     rw [RuntimeValue.isRefinedBy]
     exact ⟨rfl, rfl, fun i => by simpa using RuntimeValue.isRefinedBy_refl xs[i]⟩
+  case record xs =>
+    rw [RuntimeValue.isRefinedBy]
+    exact ⟨rfl, fun i => by simpa using RuntimeValue.isRefinedBy_refl xs[i]⟩
   all_goals grind [RuntimeValue.isRefinedBy]
 termination_by v
 
@@ -212,6 +236,13 @@ theorem RuntimeValue.isRefinedBy_trans {v₁ v₂ v₃ : RuntimeValue}
       have hi : i.val < ys.size := by omega
       apply RuntimeValue.isRefinedBy_trans (h12.2.2 i)
       simpa [getElem!_pos, hi] using h23.2.2 ⟨i.val, hi⟩
+  case record xs =>
+    obtain ⟨ys, rfl, hsize12, h12⟩ := record_isRefinedBy_iff.mp h12
+    obtain ⟨zs, rfl, hsize23, h23⟩ := record_isRefinedBy_iff.mp h23
+    refine isRefinedBy_record_iff.mpr ⟨hsize12.trans hsize23, fun i hi => ?_⟩
+    have hj : i < ys.size := by omega
+    simpa [hi] using
+      RuntimeValue.isRefinedBy_trans (v₁ := xs[i]) (by simpa [hi] using h12 i hi) (h23 i hj)
   all_goals grind [RuntimeValue.isRefinedBy, LLVM.Int.isRefinedBy_trans,
       cases RuntimeValue, LLVM.Byte.isRefinedBy_trans, LLVM.Float.isRefinedBy_trans]
 termination_by v₁
@@ -367,6 +398,14 @@ theorem RuntimeValue.Conforms.of_isRefinedBy {source target : RuntimeValue}
     have hi : i.val < xs.size := by omega
     exact RuntimeValue.Conforms.of_isRefinedBy (hxs ⟨i, hi⟩)
       (by simpa [getElem!_pos, i.isLt] using helems ⟨i, hi⟩)
+  | record xs =>
+    obtain ⟨ys, rfl, hsize, helems⟩ := record_isRefinedBy_iff.mp hRefined
+    rw [Conforms.record] at hConforms ⊢
+    obtain ⟨t, rfl, hnum, hxs⟩ := hConforms
+    refine ⟨t, rfl, hsize.symm.trans hnum, fun i => ?_⟩
+    have hi : i.val < xs.size := by omega
+    obtain ⟨h, hx⟩ := hxs ⟨i, hi⟩
+    exact ⟨h, RuntimeValue.Conforms.of_isRefinedBy hx (by simpa [hi] using helems i hi)⟩
   | _ =>
     cases target <;> unfold RuntimeValue.isRefinedBy at hRefined <;>
       (try exact hRefined.elim) <;>
@@ -456,6 +495,10 @@ open Veir.Data.LLVM
     if sShape = tShape ∧ xs.size = ys.size then
       (Array.ofFnM fun i : Fin xs.size => glb? xs[i] ys[i.val]!).map (.tensor sShape)
     else none
+  | .record xs, .record ys =>
+    if xs.size = ys.size then
+      (Array.ofFnM fun i : Fin xs.size => glb? xs[i] ys[i.val]!).map .record
+    else none
   | c, d => if c = d then some c else none
 termination_by c
 
@@ -474,6 +517,18 @@ theorem RuntimeValue.glb?_isRefinedBy {c d m : RuntimeValue} (h : c.glb? d = som
         refine ⟨⟨rfl, hsize, fun i => (elem i).1⟩, ⟨rfl, hsizeEq.symm.trans hsize, fun i => ?_⟩⟩
         have hi : i.val < xs.size := by omega
         simpa [getElem!_pos, hi] using (elem ⟨i, hi⟩).2
+    · cases h
+  case record.record xs ys =>
+    split at h
+    · next hsizeEq =>
+        simp only [Option.map_eq_some_iff, Array.ofFnM_option_eq_some_iff] at h
+        obtain ⟨ms, ⟨hsize, hm⟩, rfl⟩ := h
+        have left (i : Fin xs.size) := (RuntimeValue.glb?_isRefinedBy (hm i)).left
+        have right (i : Fin xs.size) := (RuntimeValue.glb?_isRefinedBy (hm i)).right
+        rw [RuntimeValue.isRefinedBy, RuntimeValue.isRefinedBy]
+        refine ⟨⟨hsize, left⟩, ⟨hsizeEq.symm.trans hsize, fun i => ?_⟩⟩
+        have hi : i.val < xs.size := by omega
+        simpa [getElem!_pos, hi] using right ⟨i, hi⟩
     · cases h
   case int.int w x w' y =>
     split at h
@@ -541,6 +596,24 @@ theorem RuntimeValue.glb?_greatest {c d e : RuntimeValue} (hc : c ⊒ e) (hd : d
     obtain ⟨m, he, hme⟩ := elem ⟨i, by omega⟩
     have : m = ms[i.val]! := Option.some.inj (he.symm.trans (hget ⟨i, by omega⟩))
     simpa [this] using hme
+  case record.record.record xs ys zs =>
+    obtain ⟨hsizeC, hcElem⟩ := hc
+    obtain ⟨hsizeD, hdElem⟩ := hd
+    have hs : xs.size = ys.size := hsizeC.trans hsizeD.symm
+    have elem (i : Fin xs.size) :
+        ∃ m, xs[i].glb? ys[i.val]! = some m ∧ m ⊒ zs[i.val]! := by
+      have hi : i.val < ys.size := by omega
+      exact RuntimeValue.glb?_greatest (hcElem i) (by
+        simpa [getElem!_pos, hi] using hdElem ⟨i.val, hi⟩)
+    obtain ⟨ms, hm⟩ := Array.exists_ofFnM_option_eq_some_iff.mpr
+      (fun i => let ⟨m, hm, _⟩ := elem i; ⟨m, hm⟩)
+    obtain ⟨hsize, hget⟩ := Array.ofFnM_option_eq_some_iff.mp hm
+    refine ⟨_, by simp only [RuntimeValue.glb?, ↓reduceIte, hs, hm, Option.map_some]; rfl, ?_⟩
+    rw [RuntimeValue.isRefinedBy]
+    refine ⟨hsize.symm.trans hsizeC, fun i => ?_⟩
+    obtain ⟨m, he, hme⟩ := elem ⟨i, by omega⟩
+    have : m = ms[i.val]! := Option.some.inj (he.symm.trans (hget ⟨i, by omega⟩))
+    simpa [this] using hme
   case int.int.int w x w' y we z =>
     obtain ⟨rfl, hx⟩ := hc; obtain ⟨rfl, hy⟩ := hd
     simp only [Data.LLVM.Int.cast_self] at hx hy
@@ -580,6 +653,16 @@ theorem RuntimeValue.isRefinedBy_antisymm {c d : RuntimeValue} (h₁ : c ⊒ d) 
   case tensor.tensor sShape xs tShape ys =>
     obtain ⟨rfl, hsize, h⟩ := h₁
     obtain ⟨-, -, h'⟩ := h₂
+    congr 1
+    apply Array.ext hsize
+    intro i hi hj
+    have forward := h ⟨i, hi⟩
+    have backward := h' ⟨i, hj⟩
+    simp only [getElem!_pos, hi, hj] at forward backward
+    exact RuntimeValue.isRefinedBy_antisymm forward backward
+  case record.record xs ys =>
+    obtain ⟨hsize, h⟩ := h₁
+    obtain ⟨-, h'⟩ := h₂
     congr 1
     apply Array.ext hsize
     intro i hi hj

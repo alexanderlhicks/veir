@@ -30,13 +30,18 @@ inductive RuntimeValue where
   ops (e.g. extract/insert) can use it without operand types.
 -/
 | tensor (shape : Array Nat) (elems : Array RuntimeValue)
+/--
+  A record: one value for each member of the record type, in the order in which the type lists
+  its members. The member names and types belong to the type, not to the value.
+-/
+| record (members : Array RuntimeValue)
 deriving Inhabited, BEq
 
 def RuntimeValue.decEq (a b : RuntimeValue) : Decidable (a = b) := by
   cases a <;> cases b
   all_goals simp only [reduceCtorEq, RuntimeValue.int.injEq, RuntimeValue.byte.injEq,
     RuntimeValue.float.injEq, RuntimeValue.addr.injEq, RuntimeValue.reg.injEq,
-    RuntimeValue.felt.injEq, RuntimeValue.tensor.injEq]
+    RuntimeValue.felt.injEq, RuntimeValue.tensor.injEq, RuntimeValue.record.injEq]
   case int.int w x w' y | byte.byte w x w' y | float.float w x w' y =>
     by_cases h : w = w'
     · subst w'; simp only [true_and, heq_eq_eq]; infer_instance
@@ -47,6 +52,8 @@ def RuntimeValue.decEq (a b : RuntimeValue) : Decidable (a = b) := by
       simp only [true_and]
       exact Array.instDecidabelEq' xs ys (fun x y _ _ => RuntimeValue.decEq x y)
     · exact isFalse (by simp [hs])
+  case record.record xs ys =>
+    exact Array.instDecidabelEq' xs ys (fun x y _ _ => RuntimeValue.decEq x y)
   all_goals infer_instance
 termination_by a
 
@@ -63,6 +70,8 @@ def RuntimeValue.toString : RuntimeValue → String
     let shapeStr := "x".intercalate (shape.toList.map Nat.repr)
     let elemsStr := ",".intercalate (elems.map RuntimeValue.toString).toList
     s!"tensor<{shapeStr}>[{elemsStr}]"
+  | .record members =>
+    "{" ++ ",".intercalate (members.map RuntimeValue.toString).toList ++ "}"
 termination_by v => v
 
 instance : ToString RuntimeValue where

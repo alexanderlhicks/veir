@@ -16,6 +16,7 @@ relate a program to a rewritten or lowered version of it). Refinement is defined
 
 * `RuntimeValue.isRefinedBy` relates two runtime values: integers, bytes, and pointers refine via
   their poison orderings; tensors refine when shapes match and elements refine pointwise.
+  Records refine when they have the same number of members and the members refine pointwise.
   Other values must match exactly.
 * `FunctionOp.isRefinedBy` relates two function-like operations: interpreting the source
   with any arguments and memory is refined by interpreting the target.
@@ -46,6 +47,7 @@ def RuntimeValue.isRefinedBy (source target : RuntimeValue) : Prop :=
   | .float ty s, .float ty' t => ∃ h : ty = ty', s ⊒ h ▸ t
   | .tensor sShape s, .tensor tShape t =>
     sShape = tShape ∧ s.size = t.size ∧ ∀ i : Fin s.size, isRefinedBy s[i] t[i.val]!
+  | .record s, .record t => s.size = t.size ∧ ∀ i : Fin s.size, isRefinedBy s[i] t[i.val]!
   | _, _ => False
 termination_by source
 
