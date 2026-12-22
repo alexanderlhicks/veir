@@ -84,7 +84,7 @@ theorem tauG_iff (c : C1In ⊕ CIn) (k : (C1 ⊕ₑ C) c → CTree E C R) (r : R
     generalize heq : CTree.tauG c k = t at h
     cases h <;> have hhead := congrArg CTree.unfold heq <;>
       simp only [unfold_ret, unfold_tauG, unfold_vis] at hhead <;> cases hhead <;> grind
-  · grind [MayReturnWith.tau c k]
+  · grind [tau c k]
 
 @[simp, grind =]
 theorem tau_iff (c : CIn) (k : C c → CTree E C R) (r : R) :
@@ -105,7 +105,7 @@ theorem vis_iff (e : EIn) (k : E e → CTree E C R) (r : R) :
     generalize heq : CTree.vis e k = t at h
     cases h <;> have hhead := congrArg CTree.unfold heq <;>
       simp only [unfold_ret, unfold_tauG, unfold_vis] at hhead <;> cases hhead <;> grind
-  · grind [MayReturnWith.vis e k]
+  · grind [vis e k]
 
 @[simp, grind =]
 theorem bind_iff {X : Type} (t : CTree E C X) (k : X → CTree E C R) (r : R) :
@@ -115,7 +115,7 @@ theorem bind_iff {X : Type} (t : CTree E C X) (k : X → CTree E C R) (r : R) :
   · intro h
     generalize heq : CTree.bind t k = tk at h
     induction h generalizing t <;> cases t with
-    | ret x => grind [MayReturnWith.ret]
+    | ret x => grind [ret]
     | tau | vis =>
       have hhead := congrArg CTree.unfold heq
       simp only [CTree.CTree.bind_tau, CTree.CTree.bind_vis, unfold_ret, unfold_tauG,
@@ -286,7 +286,7 @@ theorem interp_iff {FIn : Type} {F : FIn → Type} {answersF : (f : FIn) → F f
       cases s <;>
         simp only [unfold_pure, unfold_tauG, unfold_vis, Bind.bind, pure_iff, tauG_iff,
           bind_iff, reduceCtorEq, Sum.inr.injEq, exists_false, and_false] at hstep
-      grind [MayReturnWith.ret]
+      grind [ret]
   · intro ht
     induction ht with
     | ret v =>
