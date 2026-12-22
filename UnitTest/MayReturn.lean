@@ -3,7 +3,7 @@ module
 import Veir.Interpreter.MayReturn
 
 /-!
-# Tests for `MayReturn` through `CTree.iter` and `CTree.interp`
+# Tests for `MayReturn` through `CTree.iter`, `CTree.interp`, `CTree.interp_mrec` and `CTree.mrec`
 
 Each group pins one contract of `Veir/Interpreter/MayReturn.lean` on a small tree. Each negative
 case is a theorem or example whose type is a negation.
@@ -154,6 +154,18 @@ theorem not_askLoop_onlyTrue_two : ¬ MayReturnWith OnlyTrue (iter (askLoop (C :
 theorem not_ask_onlyTrue_false : ¬ MayReturnWith OnlyTrue (ask (C := C)) false := by
   simp [ask, OnlyTrue]
 
+/-! ## Permitting more answers keeps the results, and the converse fails -/
+
+theorem ask_true_of_onlyTrue : MayReturnWith (fun _ _ => True) (ask (C := C)) true := by
+  have h : MayReturnWith OnlyTrue (ask (C := C)) true := by simp [ask, OnlyTrue]
+  apply h.mono
+  simp
+
+theorem not_onlyTrue_of_ask_false :
+    ¬ (MayReturnWith (fun _ _ => True) (ask (C := C)) false →
+      MayReturnWith OnlyTrue (ask (C := C)) false) := by
+  simp [ask, OnlyTrue]
+
 /-! ## `interp` with a failing handler returns only through paths without events -/
 
 -- A tree whose every returning path meets an event has no result: `askOnce` asks on every path.
@@ -246,5 +258,160 @@ example {SubEIn : Type} {SubE : SubEIn → Type} [SubE -< E] (e : SubEIn) (r : S
 example {R FIn : Type} {F : FIn → Type} [E -< F] (t : CTree E C R) (r : R) :
     MayReturnWith (fun _ _ => True) (interp (F := F) CTree.trigger t) r ↔ MayReturn t r := by
   simp
+
+/-! ## `failLater` fails at `0` -/
+
+example [ErrorE -< E] : failLater (E := E) (C := C) 0 = fail := by
+  simp [failLater]
+
+/-! # Recursive handlers -/
+
+/-- `NatE` is a call effect: a call on a natural number returns a natural number. -/
+abbrev NatE : Nat → Type := fun _ => Nat
+
+/-- Trees that may call, ask the Boolean question, fail or be undefined. -/
+abbrev CallTree (C : CIn → Type) (α : Type) := CTree (NatE ⊕ₑ (BoolE ⊕ₑ (ErrorE ⊕ₑ UBE))) C α
+
+/-- Call on `n`. -/
+def call (n : Nat) : CallTree C Nat := CTree.trigger (SubE := NatE) n
+
+/-- A handler that returns `0` at `0` and otherwise calls `n - 1` and adds one. -/
+def count (n : Nat) : CallTree C Nat :=
+  if n = 0 then pure 0 else do
+    let r ← call (n - 1)
+    pure (r + 1)
+
+/-- A handler that calls itself with the same argument. -/
+def forever (n : Nat) : CallTree C Nat := call n
+
+/-- A handler that counts down by calls and fails at `0`. -/
+def failAt (n : Nat) : CallTree C Nat := if n = 0 then fail else call (n - 1)
+
+/-- A handler that asks the Boolean question and returns `1` or `2` by the answer. -/
+def asker (_ : Nat) : CallTree C Nat := do
+  let b ← CTree.trigger (SubE := BoolE) ()
+  pure (if b then 1 else 2)
+
+/-- Call on `2`, then on `3`, and add the results. -/
+def twoCalls : CallTree C Nat := do
+  let a ← call 2
+  let b ← call 3
+  pure (a + b)
+
+variable {answers : (e : Unit ⊕ (ErrorEIn ⊕ UBEIn)) → (BoolE ⊕ₑ (ErrorE ⊕ₑ UBE)) e → Prop}
+
+/-! ## A recursive handler that terminates returns exactly one value -/
+
+-- `count` has no effect besides its calls, so the result is the same under every restriction.
+theorem mrec_count_iff (n r : Nat) : MayReturnWith answers (mrec (count (C := C)) n) r ↔ r = n := by
+  induction n generalizing r <;> rw [MayReturnWith.mrec_iff] <;> simp_all [count, call, Bind.bind]
+
+theorem not_mrec_count_three_four : ¬ MayReturn (mrec (count (C := C)) 3) 4 := by
+  simp [← mayReturnWith_true_iff, mrec_count_iff]
+
+-- The invariant principle with an invariant that depends on the call: a result is at most `n`.
+theorem mrec_count_le {n r : Nat} (h : MayReturnWith answers (mrec (count (C := C)) n) r) :
+    r ≤ n := by
+  refine h.mrec_induction (fun n r => r ≤ n) fun i a => ?_
+  cases i <;> simp +contextual [count, call, Bind.bind]
+
+/-! ## A tree with two sequential calls returns exactly the combined result -/
+
+-- Each call is answered by the one result of `mrec count` on its argument.
+theorem interp_mrec_twoCalls_iff (r : Nat) :
+    MayReturnWith answers (interp_mrec count (twoCalls (C := C))) r ↔ r = 5 := by
+  simp only [twoCalls, Bind.bind]
+  rw [MayReturnWith.interp_mrec_bind_iff]
+  simp [call, mrec_count_iff]
+
+theorem not_interp_mrec_twoCalls_six : ¬ MayReturn (interp_mrec count (twoCalls (C := C))) 6 := by
+  rw [← mayReturnWith_true_iff, interp_mrec_twoCalls_iff]
+  simp
+
+/-! ## A choice between two calls returns the result of either call and nothing else -/
+
+/-- Choose a Boolean, then call on `1` or on `2`. -/
+def chooseCall : CallTree (fun _ : Unit => Bool) Nat :=
+  CTree.tau () fun b => if b then call 1 else call 2
+
+theorem interp_mrec_chooseCall_iff (r : Nat) :
+    MayReturnWith answers (interp_mrec count chooseCall) r ↔ r = 1 ∨ r = 2 := by
+  simp [chooseCall, call, mrec_count_iff, eq_comm, or_comm]
+
+theorem not_interp_mrec_chooseCall_three :
+    ¬ MayReturnWith answers (interp_mrec count chooseCall) 3 := by
+  rw [interp_mrec_chooseCall_iff]
+  simp
+
+/-! ## `grind` reduces `interp_mrec` on a tree without calls by the tag of `interp_mrec_iff` -/
+
+example (v r : Nat) :
+    MayReturnWith answers (interp_mrec count (pure v : CallTree C Nat)) r ↔ r = v := by
+  grind
+
+example (v r : Nat) : MayReturn (interp_mrec count (pure v : CallTree C Nat)) r ↔ r = v := by
+  grind
+
+/-! ## A handler that calls itself forever returns nothing: divergence is not a result -/
+
+-- With no result assumed for a call, `forever` has no result under any answer restriction.
+theorem not_mrec_forever (n r : Nat) : ¬ MayReturnWith answers (mrec (forever (C := C)) n) r := by
+  intro h
+  have hcall := h.mrec_induction (fun _ _ => False)
+  simp [forever, call] at hcall
+
+theorem not_interp_mrec_forever_call (r : Nat) :
+    ¬ MayReturnWith answers (interp_mrec forever (call (C := C) 0)) r := by
+  intro h
+  have hcall := h.interp_mrec_induction (fun _ _ => False) (by simp [forever, call])
+  simp [call] at hcall
+
+/-! ## A callee that fails at some depth returns nothing -/
+
+theorem not_mrec_failAt (n r : Nat) : ¬ MayReturn (mrec (failAt (C := C)) n) r := by
+  induction n generalizing r <;> rw [MayReturn.mrec_iff] <;> simp_all [failAt, call]
+
+-- The failure is two calls deep: `failAt 2` calls `1`, which calls `0`, which fails.
+example : failAt (C := C) 2 = call 1 ∧ failAt (C := C) 1 = call 0 ∧ failAt (C := C) 0 = fail := by
+  simp [failAt]
+
+/-! ## An effect that the handler passes on is answered as the answer restriction permits -/
+
+theorem mrec_asker_iff (n r : Nat) : MayReturn (mrec (asker (C := C)) n) r ↔ r = 1 ∨ r = 2 := by
+  rw [MayReturn.mrec_iff]
+  simp [asker, Bind.bind, or_comm]
+
+theorem mrec_asker_onlyTrue_iff (n r : Nat) :
+    MayReturnWith OnlyTrue (mrec (asker (C := C)) n) r ↔ r = 1 := by
+  rw [MayReturnWith.mrec_iff]
+  simp [asker, Bind.bind, OnlyTrue]
+
+theorem interp_mrec_asker_iff (r : Nat) :
+    MayReturn (interp_mrec asker (call (C := C) 0)) r ↔ r = 1 ∨ r = 2 := by
+  simp [call, mrec_asker_iff]
+
+theorem not_interp_mrec_asker_onlyTrue_two :
+    ¬ MayReturnWith OnlyTrue (interp_mrec asker (call (C := C) 0)) 2 := by
+  simp [call, mrec_asker_onlyTrue_iff]
+
+/-! ## Mutual recursion through one `mrec` returns exactly the right Boolean -/
+
+/-- `ParityE` has two calls: `.inl n` asks whether `n` is even and `.inr n` whether `n` is odd. -/
+abbrev ParityE : Nat ⊕ Nat → Type := fun _ => Bool
+
+/-- Each parity question on `n + 1` calls the other question on `n`. -/
+def parity : (i : Nat ⊕ Nat) → CTree (ParityE ⊕ₑ (ErrorE ⊕ₑ UBE)) C (ParityE i)
+  | .inl n => if n = 0 then pure true else CTree.trigger (SubE := ParityE) (.inr (n - 1))
+  | .inr n => if n = 0 then pure false else CTree.trigger (SubE := ParityE) (.inl (n - 1))
+
+theorem mrec_parity_iff (n : Nat) (b : Bool) :
+    (MayReturn (mrec (parity (C := C)) (.inl n)) b ↔ b = decide (n % 2 = 0)) ∧
+      (MayReturn (mrec (parity (C := C)) (.inr n)) b ↔ b = decide (n % 2 = 1)) := by
+  have hmod (m : Nat) : ((m + 1) % 2 = 0 ↔ m % 2 = 1) ∧ ((m + 1) % 2 = 1 ↔ m % 2 = 0) := by omega
+  induction n generalizing b <;> rw [MayReturn.mrec_iff, MayReturn.mrec_iff] <;>
+    cases b <;> simp_all [parity]
+
+theorem not_mrec_parity_even_three : ¬ MayReturn (mrec (parity (C := C)) (.inl 3)) true := by
+  simp [mrec_parity_iff]
 
 end MayReturnTest

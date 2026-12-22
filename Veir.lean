@@ -26,6 +26,7 @@ import Veir.Input
 import Veir.Parser.Lexer
 import Veir.Interpreter
 import Veir.Interpreter.MayReturn
+import Veir.Interpreter.CTreeInterpreter.MayReturn
 import Veir.Dialects.Builtin.InterpreterLemmas
 import Veir.Dialects.RISCV_RegAlloc.InterpreterLemmas
 import Veir.Dominance
