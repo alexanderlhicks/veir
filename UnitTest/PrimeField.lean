@@ -1,7 +1,6 @@
 module
 
 import Veir.Data.PrimeField
-import all Veir.Data.Felt
 
 meta import Veir.Data.PrimeField
 
@@ -293,33 +292,5 @@ example (p : Nat) [NeZero p] (a : PrimeField p) (n : Nat) :
     a.zpow (-(n : Int)) = (a ^ n)⁻¹ := by simp
 example (p : Nat) [NeZero p] (a : PrimeField p) (n : Nat) :
     a ^ Int.negSucc n = (a ^ (n + 1))⁻¹ := by simp
-
-/-! ## The operations agree with `FeltSemantics` for every modulus `p ≠ 0` and all arguments
-
-`FeltSemantics` is the namespace of the functions in `Veir.Data.Felt`. -/
-
-example (p : Nat) [NeZero p] (v : Int) :
-    FeltSemantics.reduce p v = (PrimeField.ofInt p v).val := by
-  simp [FeltSemantics.reduce]
-
-example (p l r : Nat) [NeZero p] :
-    FeltSemantics.add p l r = (PrimeField.ofNat p l + PrimeField.ofNat p r).val := by
-  simp [FeltSemantics.add]
-
-example (p l r : Nat) [NeZero p] :
-    FeltSemantics.mul p l r = ((l : PrimeField p) * (r : PrimeField p)).val := by
-  simp [FeltSemantics.mul, Nat.mul_mod]
-
-open Lean.Grind in
-example (p l r : Nat) [NeZero p] :
-    FeltSemantics.sub p l r = ((l : PrimeField p) - (r : PrimeField p)).val := by
-  have := PrimeField.val_intCast (p := p) (l - r)
-  grind [FeltSemantics.sub, FeltSemantics.reduce, Ring.intCast_sub, Ring.intCast_natCast]
-
-open Lean.Grind in
-example (p v : Nat) [NeZero p] :
-    FeltSemantics.neg p v = (-(v : PrimeField p)).val := by
-  have := PrimeField.val_intCast (p := p) (-v)
-  grind [FeltSemantics.neg, FeltSemantics.reduce, Ring.intCast_neg, Ring.intCast_natCast]
 
 end UnitTest.PrimeField

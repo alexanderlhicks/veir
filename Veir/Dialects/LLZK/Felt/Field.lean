@@ -6,8 +6,10 @@ public import Veir.IR.Attribute
 # Fields of the LLZK `felt` dialect
 
 A `FeltType` carries the name of the prime field of its values, or no name. `FeltType.prime?`
-gives the modulus of each built-in field name. `FeltType.IsCanonical` states that a natural
-number is the canonical representative of an element of the named field.
+gives the modulus of each built-in field name, and `FeltType.ne_zero_of_prime?_eq_some` states
+that this modulus is not zero. `Veir.Data.PrimeField` computes at every modulus that is not zero,
+so the lemma lets an interpreter compute in a named field. `FeltType.IsCanonical` states that a
+natural number is the canonical representative of an element of the named field.
 
 The built-in names and their moduli are those of `Field::initKnownFields` in llzk-lib,
 `lib/Util/Field.cpp`, lines 126 to 149, at the commit
@@ -37,6 +39,18 @@ def prime? (type : FeltType) : Option Nat :=
     else if name = "mersenne31".toUTF8 then some 2147483647
     else if name = "koalabear".toUTF8 then some 2130706433
     else none
+
+/-- The modulus of a built-in field is not zero. -/
+theorem ne_zero_of_prime?_eq_some {type : FeltType} {p : Nat} (h : type.prime? = some p) :
+    p ≠ 0 := by
+  grind [prime?]
+
+/--
+info: 'Veir.FeltType.ne_zero_of_prime?_eq_some' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms ne_zero_of_prime?_eq_some
 
 /--
 `value` is the canonical representative of an element of the field that `type` names: the field

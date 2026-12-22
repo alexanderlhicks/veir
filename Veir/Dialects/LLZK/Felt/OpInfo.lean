@@ -7,8 +7,8 @@ public import Veir.Dialects.LLZK.Felt.Properties
 public import Veir.ConstantMaterialization
 public import Veir.Interpreter.RuntimeValue.Basic
 public import Veir.Interpreter.Interp
-public import Veir.Data.Felt
 import Veir.Dialects.LLZK.Felt.Field
+import Veir.Data.PrimeField.Basic
 meta import Veir.Meta.OpCode
 
 open Veir.Data
@@ -173,11 +173,13 @@ private def Felt.unaryOperand (fieldType : FeltType) (operands : Array RuntimeVa
   guard (operandType = fieldType)
   return operand
 
-/-- Resolve the named field carried by the unique Felt result type. -/
-private def Felt.resultField? (resultTypes : Array TypeAttr) : Option (FeltType × Nat) := do
+/-- Resolve the named field of the unique Felt result type to its modulus, which is not zero. -/
+private def Felt.resultField? (resultTypes : Array TypeAttr) :
+    Option (FeltType × (prime : Nat) ×' NeZero prime) := do
   let [⟨.feltType fieldType, _⟩] := resultTypes.toList | none
-  let prime ← fieldType.prime?
-  return (fieldType, prime)
+  match h : fieldType.prime? with
+  | none => none
+  | some prime => some ⟨fieldType, prime, ⟨FeltType.ne_zero_of_prime?_eq_some h⟩⟩
 
 /-- Interpret the field-native Felt operations supported by the core interpreter. -/
 def Felt.interpretOp' (opType : Veir.Felt) (properties : propertiesOf opType)
@@ -186,26 +188,30 @@ def Felt.interpretOp' (opType : Veir.Felt) (properties : propertiesOf opType)
     Interp (Array RuntimeValue × Option ControlFlowAction) :=
   match opType with
   | .const => do
-    let (fieldType, prime) ← Felt.resultField? resultTypes
+    let ⟨fieldType, prime, _⟩ ← Felt.resultField? resultTypes
     if properties.value.fieldType ≠ fieldType then none else
-      let value := FeltSemantics.reduce prime properties.value.value
-      return (#[.felt fieldType value], none)
+      let value := PrimeField.ofInt prime properties.value.value
+      return (#[.felt fieldType value.val], none)
   | .add => do
-    let (fieldType, prime) ← Felt.resultField? resultTypes
+    let ⟨fieldType, prime, _⟩ ← Felt.resultField? resultTypes
     let (lhs, rhs) ← Felt.binaryOperands fieldType operands
-    return (#[.felt fieldType (FeltSemantics.add prime lhs rhs)], none)
+    let value := PrimeField.ofNat prime lhs + PrimeField.ofNat prime rhs
+    return (#[.felt fieldType value.val], none)
   | .sub => do
-    let (fieldType, prime) ← Felt.resultField? resultTypes
+    let ⟨fieldType, prime, _⟩ ← Felt.resultField? resultTypes
     let (lhs, rhs) ← Felt.binaryOperands fieldType operands
-    return (#[.felt fieldType (FeltSemantics.sub prime lhs rhs)], none)
+    let value := PrimeField.ofNat prime lhs - PrimeField.ofNat prime rhs
+    return (#[.felt fieldType value.val], none)
   | .mul => do
-    let (fieldType, prime) ← Felt.resultField? resultTypes
+    let ⟨fieldType, prime, _⟩ ← Felt.resultField? resultTypes
     let (lhs, rhs) ← Felt.binaryOperands fieldType operands
-    return (#[.felt fieldType (FeltSemantics.mul prime lhs rhs)], none)
+    let value := PrimeField.ofNat prime lhs * PrimeField.ofNat prime rhs
+    return (#[.felt fieldType value.val], none)
   | .neg => do
-    let (fieldType, prime) ← Felt.resultField? resultTypes
+    let ⟨fieldType, prime, _⟩ ← Felt.resultField? resultTypes
     let operand ← Felt.unaryOperand fieldType operands
-    return (#[.felt fieldType (FeltSemantics.neg prime operand)], none)
+    let value := -PrimeField.ofNat prime operand
+    return (#[.felt fieldType value.val], none)
   | _ => none
 
 instance : HasOpInfo Felt where
