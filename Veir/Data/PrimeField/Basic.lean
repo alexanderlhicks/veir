@@ -6,9 +6,68 @@ module
 Defines `IsPrime`, the type `PrimeField p` of integers modulo `p`, and its operations. Every
 operation computes for every modulus `p ≠ 0` and takes no primality proof. The laws are in
 `Veir.Data.PrimeField.Lemmas`.
+
+`Nat.ExtendedGcdResult` and `Nat.extendedGcd` implement the extended Euclidean algorithm that
+`PrimeField.inv` uses.
 -/
 
 public section
+
+namespace Nat
+
+/-- The gcd and the two Bézout coefficients returned by `Nat.extendedGcd`. -/
+structure ExtendedGcdResult where
+  /-- The greatest common divisor of the inputs. -/
+  gcd : Nat
+  /-- The signed coefficient of the first input. -/
+  coeffA : Int
+  /-- The signed coefficient of the second input. -/
+  coeffB : Int
+deriving Repr, DecidableEq, Inhabited
+
+/--
+Computes the greatest common divisor of `a` and `b` together with signed Bézout coefficients in
+one pass of the extended Euclidean algorithm. The result `r` satisfies `r.gcd = Nat.gcd a b` and
+`(r.gcd : Int) = a * r.coeffA + b * r.coeffB`.
+-/
+@[expose] def extendedGcd (a b : @& Nat) : ExtendedGcdResult :=
+  go a 1 0 b 0 1
+where
+  /-- Implementation detail of `Nat.extendedGcd`: the two rows represent the remainders as
+  linear combinations of the original inputs. -/
+  go (r : Nat) (s t : Int) (r' : Nat) (s' t' : Int) : ExtendedGcdResult :=
+    if _h : r = 0 then
+      ⟨r', s', t'⟩
+    else
+      let q : Int := r' / r
+      go (r' % r) (s' - q * s) (t' - q * t) r s t
+  termination_by r
+  decreasing_by exact Nat.mod_lt _ (Nat.pos_of_ne_zero _h)
+
+@[simp] private theorem extendedGcd_zero_left (b : Nat) : extendedGcd 0 b = ⟨b, 0, 1⟩ := by
+  rw [extendedGcd, extendedGcd.go]
+  rfl
+
+private theorem extendedGcd_go_spec (a b r r' : Nat) (s t s' t' : Int)
+    (hr : (r : Int) = a * s + b * t) (hr' : (r' : Int) = a * s' + b * t') :
+    let out := extendedGcd.go r s t r' s' t'
+    out.gcd = Nat.gcd r r' ∧ (out.gcd : Int) = a * out.coeffA + b * out.coeffB := by
+  fun_induction extendedGcd.go r s t r' s' t' with
+  | case1 => simp [hr']
+  | case2 r s t r' s' t' h q ih =>
+    rw [← Nat.gcd_rec] at ih
+    apply ih _ hr
+    have := Int.emod_def r' r
+    grind
+
+/-- The coefficients returned by `Nat.extendedGcd` satisfy Bézout's identity. -/
+private theorem extendedGcd_bezout (a b : Nat) :
+    (Nat.gcd a b : Int) = a * (extendedGcd a b).coeffA + b * (extendedGcd a b).coeffB := by
+  obtain ⟨hgcd, hbezout⟩ := extendedGcd_go_spec a b a b 1 0 0 1 (by simp) (by simp)
+  rw [← hgcd]
+  exact hbezout
+
+end Nat
 
 namespace Veir.Data
 
