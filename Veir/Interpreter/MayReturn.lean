@@ -84,20 +84,18 @@ theorem tauG_iff (c : C1In ⊕ CIn) (k : (C1 ⊕ₑ C) c → CTree E C R) (r : R
     generalize heq : CTree.tauG c k = t at h
     cases h <;> have hhead := congrArg CTree.unfold heq <;>
       simp only [unfold_ret, unfold_tauG, unfold_vis] at hhead <;> cases hhead <;> grind
-  · rintro ⟨x, h⟩
-    exact .tau c k x h
+  · grind [MayReturnWith.tau c k]
 
 @[simp, grind =]
 theorem tau_iff (c : CIn) (k : C c → CTree E C R) (r : R) :
     MayReturnWith answers (CTree.tau c k) r ↔ ∃ x, MayReturnWith answers (k x) r := by
-  simp only [CTree.tau_def]
-  exact tauG_iff (.inr c) k r
+  simp [CTree.tau_def]
 
 @[simp, grind =]
 theorem tau1_iff (t : CTree E C R) (r : R) :
     MayReturnWith answers (CTree.tau1 t) r ↔ MayReturnWith answers t r := by
   simp only [CTree.tau1_def, tauG_iff]
-  exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨.unit, h⟩⟩
+  simp [C1]
 
 @[simp, grind =]
 theorem vis_iff (e : EIn) (k : E e → CTree E C R) (r : R) :
@@ -107,8 +105,7 @@ theorem vis_iff (e : EIn) (k : E e → CTree E C R) (r : R) :
     generalize heq : CTree.vis e k = t at h
     cases h <;> have hhead := congrArg CTree.unfold heq <;>
       simp only [unfold_ret, unfold_tauG, unfold_vis] at hhead <;> cases hhead <;> grind
-  · rintro ⟨x, hx, h⟩
-    exact .vis e k x hx h
+  · grind [MayReturnWith.vis e k]
 
 @[simp, grind =]
 theorem bind_iff {X : Type} (t : CTree E C X) (k : X → CTree E C R) (r : R) :
@@ -118,7 +115,7 @@ theorem bind_iff {X : Type} (t : CTree E C X) (k : X → CTree E C R) (r : R) :
   · intro h
     generalize heq : CTree.bind t k = tk at h
     induction h generalizing t <;> cases t with
-    | ret x => exact ⟨x, .ret x, by grind⟩
+    | ret x => grind [MayReturnWith.ret]
     | tau | vis =>
       have hhead := congrArg CTree.unfold heq
       simp only [CTree.CTree.bind_tau, CTree.CTree.bind_vis, unfold_ret, unfold_tauG,
@@ -137,13 +134,13 @@ theorem trigger_iff {SubEIn : Type} {SubE : SubEIn → Type} [SubE -< E] (e : Su
 @[simp, grind =]
 theorem fail_iff [ErrorE -< E] (r : R) :
     MayReturnWith answers (fail : CTree E C R) r ↔ False := by
-  simp only [fail, Bind.bind, bind_iff, iff_false, not_exists, not_and]
-  exact fun x _ => nomatch x
+  simp only [fail, Bind.bind, iff_false, ErrorE]
+  grind
 
 @[simp, grind =]
 theorem ub_iff [UBE -< E] (r : R) : MayReturnWith answers (ub : CTree E C R) r ↔ False := by
-  simp only [ub, Bind.bind, bind_iff, iff_false, not_exists, not_and]
-  exact fun x _ => nomatch x
+  simp only [ub, Bind.bind, iff_false, UBE]
+  grind
 
 end MayReturnWith
 
@@ -224,7 +221,7 @@ theorem iter_induction {I : Type} {body : I → CTree E C (I ⊕ R)} {i : I} {r 
     have hhead := congrArg CTree.unfold heq
     simp only [unfold_ret, unfold_pure, unfold_tauG, unfold_vis] at hhead
     cases hhead
-  case ret.ret.inr.refl => exact hs (.inr _) (.ret _)
+  case ret.ret.inr.refl => simp_all
   case tau.ret.inl.refl =>
     refine ih _ (hiter _) fun z hz => ?_
     have := hs (.inl _) (.ret _)
@@ -249,9 +246,8 @@ theorem iter_iff_star {I : Type} (body : I → CTree E C (I ⊕ R)) (i : I) (r :
         MayReturnWith answers (body j) (.inr r) := by
   constructor
   · intro h
-    exact h.iter_induction (Rel.Star _ i)
-      (fun r => ∃ j, Rel.Star _ i j ∧ MayReturnWith answers (body j) (.inr r)) (.base i)
-      (fun _ _ ha hb => Rel.Star.unfold_r _ ⟨_, ha, hb⟩) (fun j _ hj hr => ⟨j, hj, hr⟩)
+    apply h.iter_induction (Rel.Star (fun a b => MayReturnWith answers (body a) (.inl b)) i) <;>
+      grind [Rel.Star.trans, Rel.Star.once]
   · rintro ⟨j, hstar, hj⟩
     induction hstar <;> grind [iter_iff]
 
@@ -284,17 +280,13 @@ theorem interp_iff {FIn : Type} {F : FIn → Type} {answersF : (f : FIn) → F f
     · intro s s' hs hstep r' hr'
       cases s <;>
         simp only [unfold_pure, unfold_tauG, unfold_vis, Bind.bind, pure_iff, tauG_iff,
-          bind_iff, reduceCtorEq, Sum.inl.injEq] at hstep
-      · obtain ⟨x, rfl⟩ := hstep
-        exact hs r' (.tau _ _ x hr')
-      · obtain ⟨a, ha, rfl⟩ := hstep
-        exact hs r' (.vis _ _ a ha hr')
+          bind_iff, reduceCtorEq, Sum.inl.injEq] at hstep <;>
+        grind
     · intro s r' hs hstep
       cases s <;>
         simp only [unfold_pure, unfold_tauG, unfold_vis, Bind.bind, pure_iff, tauG_iff,
           bind_iff, reduceCtorEq, Sum.inr.injEq, exists_false, and_false] at hstep
-      subst hstep
-      exact hs _ (.ret _)
+      grind [MayReturnWith.ret]
   · intro ht
     induction ht with
     | ret v =>
@@ -304,11 +296,12 @@ theorem interp_iff {FIn : Type} {F : FIn → Type} {answersF : (f : FIn) → F f
     | tau c k x _ ih =>
       rw [iter_iff]
       right
-      exact ⟨k x, by simp only [unfold_tauG, tauG_iff, pure_iff]; exact ⟨x, rfl⟩, ih⟩
+      grind [unfold_tauG]
     | vis e k a ha _ ih =>
       rw [iter_iff]
       right
-      exact ⟨k a, by simp only [unfold_vis, Bind.bind, bind_iff, pure_iff]; exact ⟨a, ha, rfl⟩, ih⟩
+      simp only [unfold_vis, Bind.bind] at ih ⊢
+      grind
 
 /--
 info: 'Veir.CTree.MayReturnWith.interp_iff' depends on axioms: [propext, Classical.choice,
@@ -366,7 +359,7 @@ theorem iter_induction {I : Type} {body : I → CTree E C (I ⊕ R)} {i : I} {r 
     (step : ∀ a b, inv a → MayReturn (body a) (.inl b) → inv b)
     (exit : ∀ a v, inv a → MayReturn (body a) (.inr v) → post v) : post r := by
   simp only [← mayReturnWith_true_iff] at h step exit
-  exact h.iter_induction inv post init step exit
+  grind [MayReturnWith.iter_induction h inv post]
 
 /--
 info: 'Veir.CTree.MayReturn.iter_induction' depends on axioms: [propext, Classical.choice,
