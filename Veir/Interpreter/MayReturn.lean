@@ -325,8 +325,7 @@ namespace MayReturn
 
 @[simp, grind =]
 theorem tau1_iff (t : CTree E C R) (r : R) : MayReturn (CTree.tau1 t) r ↔ MayReturn t r := by
-  simp only [CTree.tau1_def, tauG_iff]
-  exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨.unit, h⟩⟩
+  simp only [← mayReturnWith_true_iff, MayReturnWith.tau1_iff]
 
 /-- A triggered effect may return each of its answers. -/
 @[simp, grind =]
