@@ -31,7 +31,7 @@ def capped (n : Nat) : CTree E C (Nat ⊕ Nat) :=
 def spin (n : Nat) : CTree E C (Nat ⊕ Nat) :=
   pure (.inl (n + 1))
 
-/-- An effect with one question and a Boolean answer. -/
+/-- `BoolE` is an effect with one question and a Boolean answer. -/
 abbrev BoolE : Unit → Type := fun _ => Bool
 
 /-- Trees that may ask a Boolean question, fail or be undefined. -/

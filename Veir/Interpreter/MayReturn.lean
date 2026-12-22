@@ -147,6 +147,8 @@ theorem ub_iff [UBE -< E] (r : R) : MayReturnWith answers (ub : CTree E C R) r �
 
 end MayReturnWith
 
+/-! ## Every answer permitted -/
+
 /-- With every answer permitted, `MayReturnWith` is `MayReturn`. -/
 @[simp, grind =]
 theorem mayReturnWith_true_iff (t : CTree E C R) (r : R) :
@@ -185,10 +187,10 @@ info: 'Veir.CTree.MayReturnWith.iter_iff' depends on axioms: [propext, Classical
 #print axioms iter_iff
 
 /--
-Invariant principle for loops. Every result of `iter body i` satisfies `post` if three conditions
-hold. First, `inv` holds at `i` (`init`). Second, `inv` holds after each `.inl` step of `body` from
-a state in `inv` (`step`). Third, each `.inr` exit of `body` from a state in `inv` satisfies `post`
-(`exit`).
+This lemma is the invariant principle for loops. Every result of `iter body i` satisfies `post` if
+three conditions hold. First, `inv` holds at `i` (`init`). Second, `inv` holds after each `.inl`
+step of `body` from a state in `inv` (`step`). Third, each `.inr` exit of `body` from a state in
+`inv` satisfies `post` (`exit`).
 -/
 theorem iter_induction {I : Type} {body : I → CTree E C (I ⊕ R)} {i : I} {r : R}
     (h : MayReturnWith answers (CTree.iter body i) r) (inv : I → Prop) (post : R → Prop)
@@ -355,10 +357,10 @@ info: 'Veir.CTree.MayReturn.iter_iff' depends on axioms: [propext, Classical.cho
 #print axioms iter_iff
 
 /--
-Invariant principle for loops. Every result of `iter body i` satisfies `post` if three conditions
-hold. First, `inv` holds at `i` (`init`). Second, `inv` holds after each `.inl` step of `body` from
-a state in `inv` (`step`). Third, each `.inr` exit of `body` from a state in `inv` satisfies `post`
-(`exit`).
+This lemma is the invariant principle for loops. Every result of `iter body i` satisfies `post` if
+three conditions hold. First, `inv` holds at `i` (`init`). Second, `inv` holds after each `.inl`
+step of `body` from a state in `inv` (`step`). Third, each `.inr` exit of `body` from a state in
+`inv` satisfies `post` (`exit`).
 -/
 theorem iter_induction {I : Type} {body : I → CTree E C (I ⊕ R)} {i : I} {r : R}
     (h : MayReturn (CTree.iter body i) r) (inv : I → Prop) (post : R → Prop) (init : inv i)
