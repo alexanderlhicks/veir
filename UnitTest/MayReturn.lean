@@ -117,6 +117,11 @@ theorem not_failLater [ErrorE -< E] (r : Nat) :
   h.iter_induction (fun _ => True) (fun _ => False) trivial (fun _ _ _ _ => trivial)
     (fun a v _ hv => by grind [failLater])
 
+-- The loop reaches state `0` after two steps, so the failure is not in the first iteration.
+example [ErrorE -< E] :
+    Rel.Star (fun a b => MayReturn (failLater (E := E) (C := C) a) (.inl b)) 2 0 :=
+  .iter 2 1 0 (by simp [failLater]) (.iter 1 0 0 (by simp [failLater]) (.base 0))
+
 /-! ## A loop that never exits returns nothing: divergence is not a result -/
 
 theorem not_spin (r : Nat) : ¬ MayReturn (iter (spin (E := E) (C := C)) 0) r := fun h =>
