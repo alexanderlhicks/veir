@@ -136,7 +136,7 @@ theorem askLoop_onlyTrue_iff (r : Nat) :
 
 theorem not_askLoop_onlyTrue_two : ¬ MayReturnWith onlyTrue (iter (askLoop (C := C)) 1) 2 := by
   rw [askLoop_onlyTrue_iff]
-  decide
+  simp
 
 theorem not_ask_onlyTrue_false : ¬ MayReturnWith onlyTrue (ask (C := C)) false := by
   simp [ask, onlyTrue]
@@ -163,7 +163,7 @@ theorem interp_fail_tau_iff (c : CIn) (f : C c → Nat) (r : Nat) :
 theorem not_interp_fail_pure_four :
     ¬ MayReturn (interp (F := ErrorE ⊕ₑ UBE) (fun _ => fail) (pure 3 : AskTree C Nat)) 4 := by
   rw [interp_fail_pure_iff]
-  decide
+  simp
 
 /-! ## `interp` with a handler that answers one value returns the continuation's result on it -/
 
@@ -173,7 +173,7 @@ theorem interp_answerTrue_iff (r : Nat) :
 
 theorem not_interp_answerTrue_two : ¬ MayReturn (interp answerTrue (askOnce (C := C))) 2 := by
   rw [interp_answerTrue_iff]
-  decide
+  simp
 
 /-! ## An answer restriction on the handler's effects restricts the answers of the handled tree -/
 
@@ -194,7 +194,7 @@ theorem interp_answerNot_onlyTrue_iff (r : Nat) :
 theorem not_interp_answerNot_onlyTrue_one :
     ¬ MayReturnWith onlyTrue (interp answerNot (askOnce (C := C))) 1 := by
   rw [interp_answerNot_onlyTrue_iff]
-  decide
+  simp
 
 /-! ## `interp CTree.trigger` keeps the results of a tree -/
 

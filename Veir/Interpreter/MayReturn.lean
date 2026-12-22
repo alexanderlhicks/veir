@@ -117,30 +117,15 @@ theorem bind_iff {X : Type} (t : CTree E C X) (k : X → CTree E C R) (r : R) :
   constructor
   · intro h
     generalize heq : CTree.bind t k = tk at h
-    induction h generalizing t with
-    | ret => ?_
-    | tau _ _ x hx ih => ?_
-    | vis _ _ x ha hx ih => ?_
-    all_goals cases t
-    case' ret.ret y | tau.ret y | vis.ret y =>
-      simp only [CTree.bind_pure] at heq
-      refine ⟨y, .ret y, ?_⟩
-      rw [heq]
-    case ret.ret => exact .ret _
-    case tau.ret => exact .tau _ _ x hx
-    case vis.ret => exact .vis _ _ x ha hx
-    all_goals
+    induction h generalizing t <;> cases t with
+    | ret x => exact ⟨x, .ret x, by grind⟩
+    | tau | vis =>
       have hhead := congrArg CTree.unfold heq
       simp only [CTree.CTree.bind_tau, CTree.CTree.bind_vis, unfold_ret, unfold_tauG,
         unfold_vis] at hhead
-      cases hhead
-    case tau.tau.refl => obtain ⟨y, hy, hk⟩ := ih _ rfl; exact ⟨y, .tau _ _ x hy, hk⟩
-    case vis.vis.refl => obtain ⟨y, hy, hk⟩ := ih _ rfl; exact ⟨y, .vis _ _ x ha hy, hk⟩
+      cases hhead <;> grind
   · rintro ⟨x, ht, hk⟩
-    induction ht with
-    | ret => simp only [CTree.CTree.bind_ret]; exact hk
-    | tau c k' x _ ih => simp only [CTree.CTree.bind_tau]; exact .tau c _ x (ih hk)
-    | vis e k' x hx _ ih => simp only [CTree.CTree.bind_vis]; exact .vis e _ x hx (ih hk)
+    induction ht <;> grind
 
 @[simp, grind =]
 theorem trigger_iff {SubEIn : Type} {SubE : SubEIn → Type} [SubE -< E] (e : SubEIn)
@@ -373,8 +358,7 @@ theorem iter_iff {I : Type} (body : I → CTree E C (I ⊕ R)) (i : I) (r : R) :
     MayReturn (CTree.iter body i) r ↔
       MayReturn (body i) (.inr r) ∨
         ∃ j, MayReturn (body i) (.inl j) ∧ MayReturn (CTree.iter body j) r := by
-  simp only [← mayReturnWith_true_iff]
-  exact MayReturnWith.iter_iff body i r
+  simp only [← mayReturnWith_true_iff, MayReturnWith.iter_iff body i r]
 
 /--
 info: 'Veir.CTree.MayReturn.iter_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -409,8 +393,7 @@ body exits with `r`.
 theorem iter_iff_star {I : Type} (body : I → CTree E C (I ⊕ R)) (i : I) (r : R) :
     MayReturn (CTree.iter body i) r ↔
       ∃ j, Rel.Star (fun a b => MayReturn (body a) (.inl b)) i j ∧ MayReturn (body j) (.inr r) := by
-  simp only [← mayReturnWith_true_iff]
-  exact MayReturnWith.iter_iff_star body i r
+  simp only [← mayReturnWith_true_iff, MayReturnWith.iter_iff_star body i r]
 
 /--
 info: 'Veir.CTree.MayReturn.iter_iff_star' depends on axioms: [propext, Classical.choice,
