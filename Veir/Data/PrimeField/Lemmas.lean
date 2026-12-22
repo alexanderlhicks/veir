@@ -244,7 +244,7 @@ instance instCommRing : CommRing (PrimeField p) where
   neg_add_cancel a := by grind
   sub_eq_add_neg a b := by grind
   neg_zsmul i a := by grind
-  zsmul_natCast_eq_nsmul n a := by grind
+  zsmul_natCast_eq_nsmul n a := by grind [Ring.zsmul_natCast_eq_nsmul]
   intCast_ofNat n := by grind [Ring.intCast_ofNat]
   intCast_neg i := by grind [Ring.intCast_neg]
   mul_comm a b := by grind
