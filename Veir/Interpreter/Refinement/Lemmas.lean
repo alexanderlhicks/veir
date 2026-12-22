@@ -3,6 +3,7 @@ module
 public import Veir.Interpreter.Refinement.Basic
 
 import all Veir.Interpreter.Refinement.Basic
+import all Veir.Interpreter.RuntimeValue.Member
 import Veir.Data.LLVM.Ptr.Lemmas
 
 public section
@@ -687,3 +688,60 @@ theorem RuntimeValue.isRefinedBy_antisymm {c d : RuntimeValue} (h₁ : c ⊒ d) 
 termination_by c
 
 end GreatestLowerBound
+
+/-! ## Members of aggregate values
+
+Reads and writes of members are monotone. On a value that refines the source, they succeed where
+they succeed on the source. Their results refine the results on the source. -/
+
+/--
+  Let `v'` refine `v`, and let the read of `v` at position `i` succeed. Then the read of `v'` at
+  `i` succeeds, and its result refines the result of the read of `v`.
+-/
+theorem RuntimeValue.member?_mono {v v' x : RuntimeValue} {i : Nat}
+    (hv : v ⊒ v') (hx : v.member? i = some x) : ∃ x', v'.member? i = some x' ∧ x ⊒ x' := by
+  cases v <;> grind [member?, arrayIsRefinedBy]
+
+/--
+  Let `v'` refine `v` and `x'` refine `x`, and let the write of `x` into `v` at position `i`
+  succeed. Then the write of `x'` into `v'` at `i` succeeds, and its result refines the first
+  result.
+-/
+theorem RuntimeValue.setMember?_mono {v v' x x' w : RuntimeValue} {i : Nat}
+    (hv : v ⊒ v') (hx : x ⊒ x') (hw : v.setMember? i x = some w) :
+    ∃ w', v'.setMember? i x' = some w' ∧ w ⊒ w' := by
+  cases v <;> grind [setMember?, arrayIsRefinedBy]
+
+/--
+  Let `v'` refine `v`, and let the read of `v` along `path` succeed. Then the read of `v'` along
+  `path` succeeds, and its result refines the result of the read of `v`.
+-/
+theorem RuntimeValue.memberAtPath?_mono {v v' x : RuntimeValue} {path : List Nat}
+    (hv : v ⊒ v') (hx : v.memberAtPath? path = some x) :
+    ∃ x', v'.memberAtPath? path = some x' ∧ x ⊒ x' := by
+  induction path generalizing v v' with
+  | nil => grind
+  | cons i path ih =>
+    simp only [memberAtPath?_cons, Option.bind_eq_some_iff] at hx
+    obtain ⟨member, hmember, hx⟩ := hx
+    obtain ⟨member', hmember', hrefines⟩ := member?_mono hv hmember
+    obtain ⟨x', hx', hxRefines⟩ := ih hrefines hx
+    exact ⟨x', by simp [hmember', hx'], hxRefines⟩
+
+/--
+  Let `v'` refine `v` and `x'` refine `x`, and let the write of `x` into `v` along `path`
+  succeed. Then the write of `x'` into `v'` along `path` succeeds, and its result refines the
+  first result.
+-/
+theorem RuntimeValue.setMemberAtPath?_mono {v v' x x' w : RuntimeValue} {path : List Nat}
+    (hv : v ⊒ v') (hx : x ⊒ x') (hw : v.setMemberAtPath? path x = some w) :
+    ∃ w', v'.setMemberAtPath? path x' = some w' ∧ w ⊒ w' := by
+  induction path generalizing v v' w with
+  | nil => grind
+  | cons i path ih =>
+    simp only [setMemberAtPath?_cons, Option.bind_eq_some_iff] at hw
+    obtain ⟨member, hmember, inner, hinner, hw⟩ := hw
+    obtain ⟨member', hmember', hrefines⟩ := member?_mono hv hmember
+    obtain ⟨inner', hinner', hinnerRefines⟩ := ih hrefines hinner
+    obtain ⟨w', hw', hwRefines⟩ := setMember?_mono hv hinnerRefines hw
+    exact ⟨w', by simp [hmember', hinner', hw'], hwRefines⟩
