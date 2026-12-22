@@ -148,6 +148,8 @@ theorem ofFin_pow (x : Fin p) (n : Nat) : ofFin x ^ n = ofFin (x ^ n) := by rfl
 
 /-! # Casts and literals -/
 
+section NeZero
+
 variable [NeZero p]
 
 open Fin.NatCast in
@@ -337,6 +339,8 @@ theorem zpow_negSucc (a : PrimeField p) (n : Nat) : a ^ Int.negSucc n = (a ^ (n 
 theorem zpow_neg_natCast (a : PrimeField p) (n : Nat) : a ^ (-(n : Int)) = (a ^ n)⁻¹ := by
   cases n <;> grind [zpow_natCast a 0, inv_one]
 
+end NeZero
+
 /-! # Field laws -/
 
 section Prime
@@ -347,7 +351,7 @@ variable [IsPrime p]
 @[simp]
 theorem mul_inv_cancel {a : PrimeField p} (h : a ≠ 0) : a * a⁻¹ = 1 := by
   refine mul_inv_cancel_of_coprime (IsPrime.coprime_of_not_dvd fun hdvd => ?_)
-  grind [Nat.eq_zero_of_dvd_of_lt hdvd a.val_lt]
+  exact h (val_eq_zero_iff.mp (Nat.eq_zero_of_dvd_of_lt hdvd a.val_lt))
 
 /--
 info: 'Veir.Data.PrimeField.mul_inv_cancel' depends on axioms: [propext, Classical.choice,
