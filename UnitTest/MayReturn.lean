@@ -143,7 +143,7 @@ theorem not_ask_onlyTrue_false : ¬ MayReturnWith onlyTrue (ask (C := C)) false 
 
 /-! ## `interp` with a failing handler returns only through paths without events -/
 
--- A tree with an event has no result.
+-- A tree whose every returning path meets an event has no result: `askOnce` asks on every path.
 theorem not_interp_fail_askOnce (r : Nat) :
     ¬ MayReturn (interp (F := ErrorE ⊕ₑ UBE) (fun _ => fail) (askOnce (C := C))) r := by
   simp [askOnce, ask, Bind.bind]
