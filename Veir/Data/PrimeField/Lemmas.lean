@@ -132,11 +132,7 @@ theorem neg_ofFin (x : Fin p) : -ofFin x = ofFin (-x) := by rfl
 @[simp, grind =]
 theorem pow_eq (a : PrimeField p) (n : Nat) : a.pow n = a ^ n := by rfl
 
-/--
-The power is the power of the representative modulo `p`. This is the value that `modExp` of
-llzk-lib computes, including `0 ^ 0 = 1 % p`. The module docstring of
-`Veir.Data.PrimeField.Basic` links to `modExp`.
--/
+/-- The power is the power of the representative modulo `p`, including `0 ^ 0 = 1 % p`. -/
 @[simp, grind =]
 theorem val_pow (a : PrimeField p) (n : Nat) : (a ^ n).val = a.val ^ n % p := by
   grind [val, Fin.val_pow]
@@ -187,11 +183,7 @@ theorem val_ofNat (n : Nat) : (no_index (OfNat.ofNat n) : PrimeField p).val = n 
 
 grind_pattern val_ofNat => (OfNat.ofNat n : PrimeField p).val
 
-/--
-The representative of an integer is its remainder in `[0, p)`, also for a negative integer.
-This is the value of `Field::reduce` in llzk-lib. The module docstring of
-`Veir.Data.PrimeField.Basic` links to `Field::reduce`.
--/
+/-- The representative of an integer is its remainder in `[0, p)`, also for a negative integer. -/
 @[simp, grind =]
 theorem val_intCast (i : Int) : (i : PrimeField p).val = (i % p).toNat := by
   grind [val]
