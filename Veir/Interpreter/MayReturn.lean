@@ -19,6 +19,14 @@ chains of loop steps (`iter_iff_star`) and an invariant principle (`iter_inducti
 `interp_iff` states the results of `CTree.interp h t`. They are the results of `t` with each effect
 `e` answered by a value that `h e` may return. Each of these is stated for `MayReturnWith` and for
 `MayReturn`.
+
+`CTree.interp_mrec h` and `CTree.mrec h` answer each call `.inl i` by the handler `h i`, which may
+call again. `CTree.SumAnswers` joins an answer predicate for the calls and one for the remaining
+effects `.inr e`. `interp_mrec_iff` and `mrec_iff` state the results with each call answered by a
+result of `mrec h i`, for `MayReturnWith` and for `MayReturn`. `interp_mrec_bind_iff` splits a run
+at a `bind`. A call that only calls itself satisfies `mrec_iff` with every set of results. The
+invariant principles `interp_mrec_induction` and `mrec_induction` show that such a call returns
+nothing. `MayReturnWith.mono` permits more answers.
 -/
 
 open CTree
@@ -310,6 +318,242 @@ Quot.sound]
 #guard_msgs (whitespace := lax) in
 #print axioms interp_iff
 
+/-! ## Monotonicity in the answers -/
+
+/-- A tree keeps its results when more answers are permitted. -/
+theorem mono {answers answers' : (e : EIn) → E e → Prop} {t : CTree E C R} {r : R}
+    (hle : ∀ e a, answers e a → answers' e a) (h : MayReturnWith answers t r) :
+    MayReturnWith answers' t r := by
+  induction h <;> grind
+
+/--
+info: 'Veir.CTree.MayReturnWith.mono' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms mono
+
+end MayReturnWith
+
+/-! ## Answers of a sum of effects -/
+
+variable {E'In : Type} {E' : E'In → Type}
+
+/--
+`SumAnswers answersE answersE'` is an answer predicate on the sum `E ⊕ₑ E'`. It permits
+`answersE` on the effects of `E` and `answersE'` on the effects of `E'`.
+-/
+@[expose]
+def SumAnswers (answersE : (i : EIn) → E i → Prop) (answersE' : (e : E'In) → E' e → Prop) :
+    (e : EIn ⊕ E'In) → (E ⊕ₑ E') e → Prop
+  | .inl i, a => answersE i a
+  | .inr e, a => answersE' e a
+
+@[simp, grind =]
+theorem sumAnswers_inl (answersE : (i : EIn) → E i → Prop) (answersE' : (e : E'In) → E' e → Prop)
+    (i : EIn) (a : E i) : SumAnswers answersE answersE' (.inl i) a ↔ answersE i a := by
+  simp [SumAnswers]
+
+@[simp, grind =]
+theorem sumAnswers_inr (answersE : (i : EIn) → E i → Prop) (answersE' : (e : E'In) → E' e → Prop)
+    (e : E'In) (a : E' e) : SumAnswers answersE answersE' (.inr e) a ↔ answersE' e a := by
+  simp [SumAnswers]
+
+namespace MayReturnWith
+
+variable {answers : (e : E'In) → E' e → Prop}
+
+/-! ## Recursive handlers -/
+
+private theorem interp_mrec_pure_iff (h : (i : EIn) → CTree (E ⊕ₑ E') C (E i)) (v r : R) :
+    MayReturnWith answers (CTree.interp_mrec h (pure v)) r ↔ r = v := by
+  rw [CTree.interp_mrec, iter_iff]
+  simp
+
+private theorem interp_mrec_tauG_iff (h : (i : EIn) → CTree (E ⊕ₑ E') C (E i)) {c}
+    (k : _ → CTree (E ⊕ₑ E') C R) (r : R) :
+    MayReturnWith answers (CTree.interp_mrec h (CTree.tauG c k)) r ↔
+      ∃ x, MayReturnWith answers (CTree.interp_mrec h (k x)) r := by
+  rw [CTree.interp_mrec, iter_iff]
+  grind [unfold_tauG]
+
+private theorem interp_mrec_vis_inl_iff (h : (i : EIn) → CTree (E ⊕ₑ E') C (E i)) (i : EIn)
+    (k : E i → CTree (E ⊕ₑ E') C R) (r : R) :
+    MayReturnWith answers (CTree.interp_mrec h (CTree.vis (.inl i) k)) r ↔
+      MayReturnWith answers (CTree.interp_mrec h (CTree.bind (h i) k)) r := by
+  rw [CTree.interp_mrec, iter_iff]
+  simp [Bind.bind]
+
+private theorem interp_mrec_vis_inr_iff (h : (i : EIn) → CTree (E ⊕ₑ E') C (E i)) (e : E'In)
+    (k : E' e → CTree (E ⊕ₑ E') C R) (r : R) :
+    MayReturnWith answers (CTree.interp_mrec h (CTree.vis (.inr e) k)) r ↔
+      ∃ x, answers e x ∧ MayReturnWith answers (CTree.interp_mrec h (k x)) r := by
+  rw [CTree.interp_mrec, iter_iff]
+  grind [unfold_vis]
+
+/--
+A relation that is closed under the four node rules of the loop of `interp_mrec h` contains every
+run of `interp_mrec h t`. A call `.inl i` continues with the tree `h i` bound to the continuation
+of the call.
+-/
+private theorem interp_mrec_node_induction {h : (i : EIn) → CTree (E ⊕ₑ E') C (E i)}
+    {t : CTree (E ⊕ₑ E') C R} {r : R} (hrun : MayReturnWith answers (CTree.interp_mrec h t) r)
+    (motive : CTree (E ⊕ₑ E') C R → R → Prop) (hpure : ∀ v, motive (pure v) v)
+    (htau : ∀ c k x r, motive (k x) r → motive (CTree.tauG c k) r)
+    (hcall : ∀ i k r, motive (CTree.bind (h i) k) r → motive (CTree.vis (.inl i) k) r)
+    (hvis : ∀ e k x r, answers e x → motive (k x) r → motive (CTree.vis (.inr e) k) r) :
+    motive t r := by
+  rw [CTree.interp_mrec] at hrun
+  refine hrun.iter_induction (fun s => ∀ r, motive s r → motive t r) (motive t) (fun _ h => h)
+    ?_ ?_
+  · intro s s' hs hstep r' hr'
+    cases s with
+    | ret v => simp at hstep
+    | tau c k =>
+      simp only [unfold_tauG, tauG_iff, pure_iff, Sum.inl.injEq] at hstep
+      grind [htau c k]
+    | vis e k =>
+      cases e <;> simp only [unfold_vis, vis_iff, pure_iff, Sum.inl.injEq, Bind.bind] at hstep
+      · grind [hcall _ k]
+      · grind [hvis _ k]
+  · intro s v hs hstep
+    cases s with
+    | ret v' => grind
+    | tau c k => simp at hstep
+    | vis e k => cases e <;> simp at hstep
+
+/-- A run of `interp_mrec h` on `s` followed by a run on the continuation is a run on the bind. -/
+private theorem interp_mrec_bind {X : Type} {h : (i : EIn) → CTree (E ⊕ₑ E') C (E i)}
+    {s : CTree (E ⊕ₑ E') C X} {k : X → CTree (E ⊕ₑ E') C R} {a : X} {r : R}
+    (hs : MayReturnWith answers (CTree.interp_mrec h s) a)
+    (hk : MayReturnWith answers (CTree.interp_mrec h (k a)) r) :
+    MayReturnWith answers (CTree.interp_mrec h (CTree.bind s k)) r := by
+  refine hs.interp_mrec_node_induction
+    (fun s a => ∀ r, MayReturnWith answers (CTree.interp_mrec h (k a)) r →
+      MayReturnWith answers (CTree.interp_mrec h (CTree.bind s k)) r) ?_ ?_ ?_ ?_ r hk
+  · simp
+  · grind [interp_mrec_tauG_iff]
+  · intro i k' r' ih r'' hr''
+    have hassoc := CTree.bind_assoc (h i) k' k
+    simp only [Bind.bind] at hassoc
+    rw [hassoc] at ih
+    rw [CTree.CTree.bind_vis, interp_mrec_vis_inl_iff]
+    grind
+  · grind [interp_mrec_vis_inr_iff]
+
+/--
+A result of `t` whose calls are answered by results of `mrec h` is a result of
+`interp_mrec h t`.
+-/
+private theorem interp_mrec_of_sumAnswers {h : (i : EIn) → CTree (E ⊕ₑ E') C (E i)}
+    {t : CTree (E ⊕ₑ E') C R} {r : R}
+    (ht : MayReturnWith
+      (SumAnswers (fun i a => MayReturnWith answers (CTree.mrec h i) a) answers) t r) :
+    MayReturnWith answers (CTree.interp_mrec h t) r := by
+  induction ht with
+  | ret v => simp [interp_mrec_pure_iff]
+  | tau c k x _ ih => grind [interp_mrec_tauG_iff]
+  | vis e k a ha _ ih =>
+    cases e with
+    | inl i => grind [interp_mrec_vis_inl_iff, interp_mrec_bind, CTree.mrec]
+    | inr e => grind [interp_mrec_vis_inr_iff]
+
+/--
+This lemma is the invariant principle for recursive calls. `calls` is a candidate set of results
+for each call. Assume that every result of `h i` is in `calls i` when the calls of `h i` are
+answered from `calls` (`step`). Then the calls of `t` in a run of `interp_mrec h t` are answered
+from `calls`.
+-/
+theorem interp_mrec_induction {h : (i : EIn) → CTree (E ⊕ₑ E') C (E i)}
+    {t : CTree (E ⊕ₑ E') C R} {r : R}
+    (hrun : MayReturnWith answers (CTree.interp_mrec h t) r) (calls : (i : EIn) → E i → Prop)
+    (step : ∀ i a, MayReturnWith (SumAnswers calls answers) (h i) a → calls i a) :
+    MayReturnWith (SumAnswers calls answers) t r := by
+  apply hrun.interp_mrec_node_induction (MayReturnWith (SumAnswers calls answers)) <;> grind
+
+/--
+info: 'Veir.CTree.MayReturnWith.interp_mrec_induction' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interp_mrec_induction
+
+/--
+`interp_mrec h t` returns what `t` returns under the answer predicate `SumAnswers`. It answers each
+call `.inl i` by a result of `mrec h i` and each remaining effect `.inr e` as `answers` permits.
+-/
+@[simp, grind =]
+theorem interp_mrec_iff (h : (i : EIn) → CTree (E ⊕ₑ E') C (E i))
+    (t : CTree (E ⊕ₑ E') C R) (r : R) :
+    MayReturnWith answers (CTree.interp_mrec h t) r ↔
+      MayReturnWith (SumAnswers (fun i a => MayReturnWith answers (CTree.mrec h i) a) answers)
+        t r := by
+  constructor
+  · intro hrun
+    apply hrun.interp_mrec_induction
+    grind [CTree.mrec, interp_mrec_of_sumAnswers]
+  · grind [interp_mrec_of_sumAnswers]
+
+/--
+info: 'Veir.CTree.MayReturnWith.interp_mrec_iff' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interp_mrec_iff
+
+/--
+`interp_mrec h` commutes with `bind`: a run on `bind s k` is a run on `s` with some result `a`
+followed by a run on `k a`.
+-/
+theorem interp_mrec_bind_iff {X : Type} (h : (i : EIn) → CTree (E ⊕ₑ E') C (E i))
+    (s : CTree (E ⊕ₑ E') C X) (k : X → CTree (E ⊕ₑ E') C R) (r : R) :
+    MayReturnWith answers (CTree.interp_mrec h (CTree.bind s k)) r ↔
+      ∃ a, MayReturnWith answers (CTree.interp_mrec h s) a ∧
+        MayReturnWith answers (CTree.interp_mrec h (k a)) r := by
+  simp
+
+/--
+info: 'Veir.CTree.MayReturnWith.interp_mrec_bind_iff' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interp_mrec_bind_iff
+
+/--
+`mrec h i` returns what `h i` returns under the answer predicate `SumAnswers`. It answers each call
+`.inl j` by a result of `mrec h j` and each remaining effect `.inr e` as `answers` permits. Rewrite
+with `rw`, because the right side mentions `mrec h` again and a `simp` rewrite with this lemma
+loops.
+-/
+theorem mrec_iff (h : (i : EIn) → CTree (E ⊕ₑ E') C (E i)) (i : EIn) (a : E i) :
+    MayReturnWith answers (CTree.mrec h i) a ↔
+      MayReturnWith (SumAnswers (fun j b => MayReturnWith answers (CTree.mrec h j) b) answers)
+        (h i) a := by
+  rw [CTree.mrec, interp_mrec_iff]
+
+/--
+info: 'Veir.CTree.MayReturnWith.mrec_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms mrec_iff
+
+/--
+This lemma is the invariant principle for `mrec`. Assume that every result of each `h j` is in
+`calls j` when the calls of `h j` are answered from `calls` (`step`). Then every result of
+`mrec h i` is in `calls i`.
+-/
+theorem mrec_induction {h : (i : EIn) → CTree (E ⊕ₑ E') C (E i)} {i : EIn} {a : E i}
+    (hrun : MayReturnWith answers (CTree.mrec h i) a) (calls : (j : EIn) → E j → Prop)
+    (step : ∀ j b, MayReturnWith (SumAnswers calls answers) (h j) b → calls j b) : calls i a := by
+  rw [CTree.mrec] at hrun
+  grind [hrun.interp_mrec_induction calls step]
+
+/--
+info: 'Veir.CTree.MayReturnWith.mrec_induction' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms mrec_induction
+
 end MayReturnWith
 
 /-! # Corollaries for `MayReturn` -/
@@ -413,6 +657,44 @@ Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms interp_trigger_iff
+
+/-! ## Recursive handlers -/
+
+/--
+`interp_mrec h t` returns what `t` returns when each call `.inl i` is answered by a result of
+`mrec h i`.
+-/
+@[simp, grind =]
+theorem interp_mrec_iff (h : (i : EIn) → CTree (E ⊕ₑ E') C (E i)) (t : CTree (E ⊕ₑ E') C R)
+    (r : R) :
+    MayReturn (CTree.interp_mrec h t) r ↔
+      MayReturnWith (SumAnswers (fun i a => MayReturn (CTree.mrec h i) a) fun _ _ => True)
+        t r := by
+  simp only [← mayReturnWith_true_iff, MayReturnWith.interp_mrec_iff]
+
+/--
+info: 'Veir.CTree.MayReturn.interp_mrec_iff' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interp_mrec_iff
+
+/--
+`mrec h i` returns what `h i` returns when each call `.inl j` is answered by a result of
+`mrec h j`. Rewrite with `rw`, because the right side mentions `mrec h` again and a `simp`
+rewrite with this lemma loops.
+-/
+theorem mrec_iff (h : (i : EIn) → CTree (E ⊕ₑ E') C (E i)) (i : EIn) (a : E i) :
+    MayReturn (CTree.mrec h i) a ↔
+      MayReturnWith (SumAnswers (fun j b => MayReturn (CTree.mrec h j) b) fun _ _ => True)
+        (h i) a := by
+  simp only [← mayReturnWith_true_iff, MayReturnWith.mrec_iff h i a]
+
+/--
+info: 'Veir.CTree.MayReturn.mrec_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms mrec_iff
 
 end MayReturn
 
