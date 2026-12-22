@@ -59,6 +59,26 @@ theorem setWidth_ne_zero_of_le {a : BitVec w} (h : w ≤ o) (ha : a ≠ 0#w) :
     a.setWidth o ≠ 0#o :=
   fun hz => ha (setWidth_inj h (by rw [hz, setWidth_zero]))
 
+/-- The leading-zero count of `x` is `w` if `x = 0` and `w - (x.toNat.log2 + 1)` otherwise. -/
+private theorem toNat_clz (x : BitVec w) :
+    x.clz.toNat = if x = 0 then w else w - (x.toNat.log2 + 1) := by
+  by_cases hx : x = 0#w
+  · simp [hx, clz_eq_iff_eq_zero.mpr rfl]
+  · have hc : x.clz.toNat < w := by simpa [lt_def] using clz_lt_iff_ne_zero.mpr hx
+    have hlog : x.toNat.log2 = w - 1 - x.clz.toNat :=
+      (Nat.log2_eq_iff (by simpa [toNat_eq] using hx)).mpr
+        ⟨two_pow_sub_clz_le_toNat_of_ne_zero (by omega) hx,
+          by simpa [show w - 1 - x.clz.toNat + 1 = w - x.clz.toNat by omega]
+            using toNat_lt_two_pow_sub_clz (x := x)⟩
+    grind
+
+/--
+info: '_private.Veir.Data.PBV.Lemmas.0.BitVec.toNat_clz' depends on axioms:
+  [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms toNat_clz
+
 /-- Zero-extending by `o - w` bits adds `o - w` leading zeros. -/
 theorem toNat_clz_setWidth {o w : Nat} (a : BitVec w) (h : w ≤ o) :
     (a.setWidth o).clz.toNat = a.clz.toNat + (o - w) := by
