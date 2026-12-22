@@ -1,15 +1,21 @@
 module
 
 public import Veir.Interpreter.CTree
+public import CTree.Rel
 
 import all Veir.Interpreter.CTree
+import all CTree.Iter
 
 /-!
-# The values a CTree can return under restricted answers
+# The values a CTree can return through loops
 
 `CTree.MayReturnWith answers t r` generalizes `CTree.MayReturn`. On the path that returns `r`, each
 visible effect `e` of `t` is answered only by a value `a` with `answers e a`. With every answer
 permitted it is `MayReturn` (`CTree.mayReturnWith_true_iff`).
+
+For `CTree.iter` the file gives a one-step unfolding (`iter_iff`), a characterization by finite
+chains of loop steps (`iter_iff_star`) and an invariant principle (`iter_induction`). Each of these
+is stated for `MayReturnWith` and for `MayReturn`.
 -/
 
 open CTree
@@ -163,6 +169,184 @@ info: 'Veir.CTree.mayReturnWith_true_iff' depends on axioms: [propext, Quot.soun
 -/
 #guard_msgs in
 #print axioms mayReturnWith_true_iff
+
+namespace MayReturnWith
+
+variable {answers : (e : EIn) → E e → Prop}
+
+/-! ## Loops -/
+
+/--
+This lemma unfolds one step of a loop. `iter body i` returns `r` exactly when `body i` exits with
+`r`, or continues with some `j` from which the loop returns `r`.
+-/
+theorem iter_iff {I : Type} (body : I → CTree E C (I ⊕ R)) (i : I) (r : R) :
+    MayReturnWith answers (CTree.iter body i) r ↔
+      MayReturnWith answers (body i) (.inr r) ∨
+        ∃ j, MayReturnWith answers (body i) (.inl j) ∧
+          MayReturnWith answers (CTree.iter body j) r := by
+  rw [CTree.iter.eq_1]
+  simp [Bind.bind, Sum.exists, or_comm]
+
+/--
+info: 'Veir.CTree.MayReturnWith.iter_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms iter_iff
+
+/--
+Invariant principle for loops. Every result of `iter body i` satisfies `post` if three conditions
+hold. First, `inv` holds at `i` (`init`). Second, `inv` holds after each `.inl` step of `body` from
+a state in `inv` (`step`). Third, each `.inr` exit of `body` from a state in `inv` satisfies `post`
+(`exit`).
+-/
+theorem iter_induction {I : Type} {body : I → CTree E C (I ⊕ R)} {i : I} {r : R}
+    (h : MayReturnWith answers (CTree.iter body i) r) (inv : I → Prop) (post : R → Prop)
+    (init : inv i) (step : ∀ a b, inv a → MayReturnWith answers (body a) (.inl b) → inv b)
+    (exit : ∀ a v, inv a → MayReturnWith answers (body a) (.inr v) → post v) : post r := by
+  -- `K` is the continuation of `iter.eq_1`, kept opaque so that `simp` leaves it alone.
+  obtain ⟨K, hinl, hinr, hiter⟩ : ∃ K : I ⊕ R → CTree E C R,
+      (∀ j, K (.inl j) = CTree.tau1 (CTree.iter body j)) ∧ (∀ r, K (.inr r) = pure r) ∧
+      ∀ j, CTree.iter body j = CTree.bind (body j) K := by
+    refine ⟨Sum.elim (fun j => CTree.tau1 (CTree.iter body j)) pure, fun _ => rfl, fun _ => rfl,
+      fun j => ?_⟩
+    rw [CTree.iter.eq_1]
+    simp only [Bind.bind]
+    congr 1
+    funext x
+    cases x <;> rfl
+  suffices key : ∀ t r, MayReturnWith answers t r → ∀ s, t = CTree.bind s K →
+      (∀ x, MayReturnWith answers s x → Sum.elim inv post x) → post r by
+    refine key _ _ h (body i) (hiter i) fun x hx => ?_
+    cases x <;> grind
+  intro t r h
+  induction h with
+  | ret => ?_
+  | tau _ _ x _ ih => ?_
+  | vis _ _ x hans _ ih => ?_
+  all_goals intro s heq hs; cases s
+  case' ret.ret y | tau.ret y | vis.ret y => cases y
+  all_goals
+    simp only [CTree.bind_pure, hinl, hinr, CTree.tau1_def, CTree.CTree.bind_tau,
+      CTree.CTree.bind_vis] at heq
+    have hhead := congrArg CTree.unfold heq
+    simp only [unfold_ret, unfold_pure, unfold_tauG, unfold_vis] at hhead
+    cases hhead
+  case ret.ret.inr.refl => exact hs (.inr _) (.ret _)
+  case tau.ret.inl.refl =>
+    refine ih _ (hiter _) fun z hz => ?_
+    cases z with
+    | inl j => exact step _ j (hs (.inl _) (.ret _)) hz
+    | inr r => exact exit _ r (hs (.inl _) (.ret _)) hz
+  case tau.tau.refl => exact ih _ rfl fun z hz => hs z (.tau _ _ x hz)
+  case vis.vis.refl => exact ih _ rfl fun z hz => hs z (.vis _ _ x hans hz)
+
+/--
+info: 'Veir.CTree.MayReturnWith.iter_induction' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms iter_induction
+
+/--
+A loop returns `r` exactly when finitely many `.inl` steps of `body` lead from `i` to a state whose
+body exits with `r`.
+-/
+theorem iter_iff_star {I : Type} (body : I → CTree E C (I ⊕ R)) (i : I) (r : R) :
+    MayReturnWith answers (CTree.iter body i) r ↔
+      ∃ j, Rel.Star (fun a b => MayReturnWith answers (body a) (.inl b)) i j ∧
+        MayReturnWith answers (body j) (.inr r) := by
+  constructor
+  · intro h
+    exact h.iter_induction (Rel.Star _ i)
+      (fun r => ∃ j, Rel.Star _ i j ∧ MayReturnWith answers (body j) (.inr r)) (.base i)
+      (fun _ _ ha hb => Rel.Star.unfold_r _ ⟨_, ha, hb⟩) (fun j _ hj hr => ⟨j, hj, hr⟩)
+  · rintro ⟨j, hstar, hj⟩
+    induction hstar with
+    | base => exact (iter_iff body _ r).mpr (.inl hj)
+    | iter a b c hab _ ih => exact (iter_iff body a r).mpr (.inr ⟨b, hab, ih hj⟩)
+
+/--
+info: 'Veir.CTree.MayReturnWith.iter_iff_star' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms iter_iff_star
+
+end MayReturnWith
+
+/-! # Corollaries for `MayReturn` -/
+
+namespace MayReturn
+
+/-- A triggered effect may return each of its answers. -/
+@[simp, grind =]
+theorem trigger_iff {SubEIn : Type} {SubE : SubEIn → Type} [SubE -< E] (e : SubEIn)
+    (r : SubE e) : MayReturn (CTree.trigger (E := E) (C := C) e) r ↔ True := by
+  simp only [CTree.trigger_def, vis_iff, CTree.ret_pure, pure_iff, iff_true]
+  obtain ⟨y, hy⟩ := Subeffect.map_surj (ε₁ := SubE) (ε₂ := E) e r
+  exact ⟨y, hy.symm⟩
+
+/--
+info: 'Veir.CTree.MayReturn.trigger_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms trigger_iff
+/--
+This lemma unfolds one step of a loop. `iter body i` returns `r` exactly when `body i` exits with
+`r`, or continues with some `j` from which the loop returns `r`.
+-/
+theorem iter_iff {I : Type} (body : I → CTree E C (I ⊕ R)) (i : I) (r : R) :
+    MayReturn (CTree.iter body i) r ↔
+      MayReturn (body i) (.inr r) ∨
+        ∃ j, MayReturn (body i) (.inl j) ∧ MayReturn (CTree.iter body j) r := by
+  simp only [← mayReturnWith_true_iff]
+  exact MayReturnWith.iter_iff body i r
+
+/--
+info: 'Veir.CTree.MayReturn.iter_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms iter_iff
+
+/--
+Invariant principle for loops. Every result of `iter body i` satisfies `post` if three conditions
+hold. First, `inv` holds at `i` (`init`). Second, `inv` holds after each `.inl` step of `body` from
+a state in `inv` (`step`). Third, each `.inr` exit of `body` from a state in `inv` satisfies `post`
+(`exit`).
+-/
+theorem iter_induction {I : Type} {body : I → CTree E C (I ⊕ R)} {i : I} {r : R}
+    (h : MayReturn (CTree.iter body i) r) (inv : I → Prop) (post : R → Prop) (init : inv i)
+    (step : ∀ a b, inv a → MayReturn (body a) (.inl b) → inv b)
+    (exit : ∀ a v, inv a → MayReturn (body a) (.inr v) → post v) : post r := by
+  simp only [← mayReturnWith_true_iff] at h step exit
+  exact h.iter_induction inv post init step exit
+
+/--
+info: 'Veir.CTree.MayReturn.iter_induction' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms iter_induction
+
+/--
+A loop returns `r` exactly when finitely many `.inl` steps of `body` lead from `i` to a state whose
+body exits with `r`.
+-/
+theorem iter_iff_star {I : Type} (body : I → CTree E C (I ⊕ R)) (i : I) (r : R) :
+    MayReturn (CTree.iter body i) r ↔
+      ∃ j, Rel.Star (fun a b => MayReturn (body a) (.inl b)) i j ∧ MayReturn (body j) (.inr r) := by
+  simp only [← mayReturnWith_true_iff]
+  exact MayReturnWith.iter_iff_star body i r
+
+/--
+info: 'Veir.CTree.MayReturn.iter_iff_star' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms iter_iff_star
+
+end MayReturn
 
 end CTree
 
