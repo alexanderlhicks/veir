@@ -162,14 +162,14 @@ info: 'Veir.RuntimeValue.glb?_greatest' depends on axioms:
 
 /--
 info: 'Veir.RuntimeValue.isRefinedBy_record_iff' depends on axioms:
-  [propext, Classical.choice, Quot.sound]
+  [propext, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms RuntimeValue.isRefinedBy_record_iff
 
 /--
 info: 'Veir.RuntimeValue.record_isRefinedBy_iff' depends on axioms:
-  [propext, Classical.choice, Quot.sound]
+  [propext, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms RuntimeValue.record_isRefinedBy_iff
