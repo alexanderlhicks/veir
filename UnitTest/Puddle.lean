@@ -9,6 +9,12 @@ open Veir.Input
 open Veir.Puddle
 open Veir.Data
 
+-- On Lean v4.35.0 the kernel rejects the proof that `cbv` builds for `if True`. This rule keeps
+-- `guard` from unfolding to an `if`.
+@[local cbv_eval] private theorem guard_eq_cond {condition : Prop} [Decidable condition] :
+    (guard condition : Option Unit) = cond (decide condition) (some ()) none := by
+  cases ‹Decidable condition› <;> rfl
+
 /-!
 ## Useful lemmas for reasoning about `InterpretsTo` and `RuntimeValue` refinements
 -/
