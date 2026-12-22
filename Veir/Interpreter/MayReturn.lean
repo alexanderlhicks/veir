@@ -5,22 +5,36 @@ public import CTree.Rel
 
 import all Veir.Interpreter.CTree
 import all CTree.Iter
+import all CTree.Interp
 
 /-!
-# The values a CTree can return through loops
+# The values a CTree can return through loops and handlers
 
 `CTree.MayReturnWith answers t r` generalizes `CTree.MayReturn`. On the path that returns `r`, each
 visible effect `e` of `t` is answered only by a value `a` with `answers e a`. With every answer
 permitted it is `MayReturn` (`CTree.mayReturnWith_true_iff`).
 
 For `CTree.iter` the file gives a one-step unfolding (`iter_iff`), a characterization by finite
-chains of loop steps (`iter_iff_star`) and an invariant principle (`iter_induction`). Each of these
-is stated for `MayReturnWith` and for `MayReturn`.
+chains of loop steps (`iter_iff_star`) and an invariant principle (`iter_induction`).
+`interp_iff` states the results of `CTree.interp h t`. They are the results of `t` with each effect
+`e` answered by a value that `h e` may return. Each of these is stated for `MayReturnWith` and for
+`MayReturn`.
 -/
 
 open CTree
 
 public section
+
+/-! # Answers of a subeffect -/
+
+namespace CTree.Subeffect
+
+@[simp]
+theorem exists_map_snd_eq {ι₁ ι₂} {ε₁ : ι₁ → Type u} {ε₂ : ι₂ → Type v} [ε₁ -< ε₂] (i₁ : ι₁)
+    (r : ε₁ i₁) : ∃ x, (map (ε₂ := ε₂) i₁).snd x = r :=
+  map_surj i₁ r
+
+end CTree.Subeffect
 
 namespace Veir
 
@@ -273,25 +287,84 @@ Quot.sound]
 #guard_msgs (whitespace := lax) in
 #print axioms iter_iff_star
 
+/-! ## Handlers -/
+
+/--
+`answersF` is an answer predicate on the effects of `h`. `interp h t` returns what `t` returns when
+each of its effects `e` is answered by a value that `h e` may return. The results of `interp h t`
+and of each `h e` are taken under `answersF`.
+-/
+@[simp, grind =]
+theorem interp_iff {FIn : Type} {F : FIn → Type} {answersF : (f : FIn) → F f → Prop}
+    (h : (e : EIn) → CTree F C (E e)) (t : CTree E C R) (r : R) :
+    MayReturnWith answersF (CTree.interp h t) r ↔
+      MayReturnWith (fun e a => MayReturnWith answersF (h e) a) t r := by
+  rw [CTree.interp]
+  constructor
+  · intro hi
+    refine hi.iter_induction
+      (fun s => ∀ r', MayReturnWith (fun e a => MayReturnWith answersF (h e) a) s r' →
+        MayReturnWith (fun e a => MayReturnWith answersF (h e) a) t r')
+      (MayReturnWith (fun e a => MayReturnWith answersF (h e) a) t) (fun _ h => h) ?_ ?_
+    · intro s s' hs hstep r' hr'
+      cases s <;>
+        simp only [unfold_pure, unfold_tauG, unfold_vis, Bind.bind, pure_iff, tauG_iff,
+          bind_iff, reduceCtorEq, Sum.inl.injEq] at hstep
+      · obtain ⟨x, rfl⟩ := hstep
+        exact hs r' (.tau _ _ x hr')
+      · obtain ⟨a, ha, rfl⟩ := hstep
+        exact hs r' (.vis _ _ a ha hr')
+    · intro s r' hs hstep
+      cases s <;>
+        simp only [unfold_pure, unfold_tauG, unfold_vis, Bind.bind, pure_iff, tauG_iff,
+          bind_iff, reduceCtorEq, Sum.inr.injEq, exists_false, and_false] at hstep
+      subst hstep
+      exact hs _ (.ret _)
+  · intro ht
+    induction ht with
+    | ret v =>
+      rw [iter_iff]
+      left
+      simp
+    | tau c k x _ ih =>
+      rw [iter_iff]
+      right
+      exact ⟨k x, by simp only [unfold_tauG, tauG_iff, pure_iff]; exact ⟨x, rfl⟩, ih⟩
+    | vis e k a ha _ ih =>
+      rw [iter_iff]
+      right
+      exact ⟨k a, by simp only [unfold_vis, Bind.bind, bind_iff, pure_iff]; exact ⟨a, ha, rfl⟩, ih⟩
+
+/--
+info: 'Veir.CTree.MayReturnWith.interp_iff' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interp_iff
+
 end MayReturnWith
 
 /-! # Corollaries for `MayReturn` -/
 
 namespace MayReturn
 
+@[simp, grind =]
+theorem tau1_iff (t : CTree E C R) (r : R) : MayReturn (CTree.tau1 t) r ↔ MayReturn t r := by
+  simp only [CTree.tau1_def, tauG_iff]
+  exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨.unit, h⟩⟩
+
 /-- A triggered effect may return each of its answers. -/
 @[simp, grind =]
 theorem trigger_iff {SubEIn : Type} {SubE : SubEIn → Type} [SubE -< E] (e : SubEIn)
     (r : SubE e) : MayReturn (CTree.trigger (E := E) (C := C) e) r ↔ True := by
-  simp only [CTree.trigger_def, vis_iff, CTree.ret_pure, pure_iff, iff_true]
-  obtain ⟨y, hy⟩ := Subeffect.map_surj (ε₁ := SubE) (ε₂ := E) e r
-  exact ⟨y, hy.symm⟩
+  simp [← mayReturnWith_true_iff]
 
 /--
 info: 'Veir.CTree.MayReturn.trigger_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms trigger_iff
+
 /--
 This lemma unfolds one step of a loop. `iter body i` returns `r` exactly when `body i` exits with
 `r`, or continues with some `j` from which the loop returns `r`.
@@ -345,6 +418,36 @@ Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms iter_iff_star
+
+/--
+`interp h t` returns what `t` returns when each of its effects `e` is answered by a value that
+`h e` may return.
+-/
+@[simp, grind =]
+theorem interp_iff {FIn : Type} {F : FIn → Type} (h : (e : EIn) → CTree F C (E e))
+    (t : CTree E C R) (r : R) :
+    MayReturn (CTree.interp h t) r ↔ MayReturnWith (fun e a => MayReturn (h e) a) t r := by
+  rw [← mayReturnWith_true_iff, MayReturnWith.interp_iff]
+  simp only [mayReturnWith_true_iff]
+
+/--
+info: 'Veir.CTree.MayReturn.interp_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms interp_iff
+
+/-- Lifting the effects of a tree into a larger family keeps its results. -/
+theorem interp_trigger_iff {FIn : Type} {F : FIn → Type} [E -< F] (t : CTree E C R) (r : R) :
+    MayReturn (CTree.interp (F := F) CTree.trigger t) r ↔ MayReturn t r := by
+  rw [interp_iff]
+  simp only [trigger_iff, mayReturnWith_true_iff]
+
+/--
+info: 'Veir.CTree.MayReturn.interp_trigger_iff' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interp_trigger_iff
 
 end MayReturn
 

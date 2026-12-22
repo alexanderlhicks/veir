@@ -3,7 +3,7 @@ module
 import Veir.Interpreter.MayReturn
 
 /-!
-# Tests for `MayReturn` through `CTree.iter`
+# Tests for `MayReturn` through `CTree.iter` and `CTree.interp`
 
 Each group pins one contract of `Veir/Interpreter/MayReturn.lean` on a small tree. Each negative
 case is a theorem or example whose type is a negation.
@@ -45,10 +45,21 @@ def askLoop (n : Nat) : AskTree C (Nat ⊕ Nat) := do
   let b ← ask
   if n = 0 then pure (.inr (if b then 1 else 2)) else pure (.inl (n - 1))
 
+/-- Ask once and return `1` or `2` by the answer. -/
+def askOnce : AskTree C Nat := do
+  let b ← ask
+  pure (if b then 1 else 2)
+
 /-- Only the answer `true` to the Boolean question is permitted. -/
 def onlyTrue : (e : Unit ⊕ (ErrorEIn ⊕ UBEIn)) → (BoolE ⊕ₑ (ErrorE ⊕ₑ UBE)) e → Prop
   | .inl _, b => b = true
   | .inr _, _ => True
+
+/-- A handler that answers the Boolean question with `true` and passes the other effects on. -/
+def answerTrue : (e : Unit ⊕ (ErrorEIn ⊕ UBEIn)) →
+    CTree (ErrorE ⊕ₑ UBE) C ((BoolE ⊕ₑ (ErrorE ⊕ₑ UBE)) e)
+  | .inl _ => pure true
+  | .inr e => CTree.trigger (SubE := ErrorE ⊕ₑ UBE) e
 
 /-! ## Failure and undefined behavior return nothing under every answer restriction -/
 
@@ -129,5 +140,77 @@ theorem not_askLoop_onlyTrue_two : ¬ MayReturnWith onlyTrue (iter (askLoop (C :
 
 theorem not_ask_onlyTrue_false : ¬ MayReturnWith onlyTrue (ask (C := C)) false := by
   simp [ask, onlyTrue]
+
+/-! ## `interp` with a failing handler returns only through paths without events -/
+
+-- A tree with an event has no result.
+theorem not_interp_fail_askOnce (r : Nat) :
+    ¬ MayReturn (interp (F := ErrorE ⊕ₑ UBE) (fun _ => fail) (askOnce (C := C))) r := by
+  simp [askOnce, ask, Bind.bind]
+
+-- A tree without events keeps its results.
+theorem interp_fail_pure_iff (r : Nat) :
+    MayReturn (interp (F := ErrorE ⊕ₑ UBE) (fun _ => fail) (pure 3 : AskTree C Nat)) r ↔
+      r = 3 := by
+  simp
+
+-- A choice without events keeps the result of each of its branches.
+theorem interp_fail_tau_iff (c : CIn) (f : C c → Nat) (r : Nat) :
+    MayReturn (interp (F := ErrorE ⊕ₑ UBE) (fun _ => fail)
+      (CTree.tau c (fun x => pure (f x)) : AskTree C Nat)) r ↔ ∃ x, r = f x := by
+  simp
+
+theorem not_interp_fail_pure_four :
+    ¬ MayReturn (interp (F := ErrorE ⊕ₑ UBE) (fun _ => fail) (pure 3 : AskTree C Nat)) 4 := by
+  rw [interp_fail_pure_iff]
+  decide
+
+/-! ## `interp` with a handler that answers one value returns the continuation's result on it -/
+
+theorem interp_answerTrue_iff (r : Nat) :
+    MayReturn (interp answerTrue (askOnce (C := C))) r ↔ r = 1 := by
+  simp [askOnce, ask, answerTrue, Bind.bind]
+
+theorem not_interp_answerTrue_two : ¬ MayReturn (interp answerTrue (askOnce (C := C))) 2 := by
+  rw [interp_answerTrue_iff]
+  decide
+
+/-! ## An answer restriction on the handler's effects restricts the answers of the handled tree -/
+
+/-- A handler that asks the Boolean question again, answers its negation and passes the other
+effects on. -/
+def answerNot : (e : Unit ⊕ (ErrorEIn ⊕ UBEIn)) → AskTree C ((BoolE ⊕ₑ (ErrorE ⊕ₑ UBE)) e)
+  | .inl _ => do
+    let b ← ask
+    pure (!b)
+  | .inr e => CTree.trigger (SubE := ErrorE ⊕ₑ UBE) e
+
+-- With only `true` permitted for the outer question, the inner question is answered `false`.
+theorem interp_answerNot_onlyTrue_iff (r : Nat) :
+    MayReturnWith onlyTrue (interp answerNot (askOnce (C := C))) r ↔ r = 2 := by
+  rw [MayReturnWith.interp_iff]
+  simp [askOnce, ask, answerNot, onlyTrue, Bind.bind]
+
+theorem not_interp_answerNot_onlyTrue_one :
+    ¬ MayReturnWith onlyTrue (interp answerNot (askOnce (C := C))) 1 := by
+  rw [interp_answerNot_onlyTrue_iff]
+  decide
+
+/-! ## `interp CTree.trigger` keeps the results of a tree -/
+
+theorem interp_trigger_askOnce_iff (r : Nat) :
+    MayReturn (interp (F := CallE ⊕ₑ (BoolE ⊕ₑ (ErrorE ⊕ₑ UBE))) CTree.trigger (askOnce (C := C)))
+      r ↔ r = 1 ∨ r = 2 := by
+  simp [askOnce, ask, Bind.bind, or_comm]
+
+/-! ## With every answer permitted, `simp` reduces `trigger` and `interp CTree.trigger` -/
+
+example {SubEIn : Type} {SubE : SubEIn → Type} [SubE -< E] (e : SubEIn) (r : SubE e) :
+    MayReturnWith (fun _ _ => True) (CTree.trigger (E := E) (C := C) e) r := by
+  simp
+
+example {R FIn : Type} {F : FIn → Type} [E -< F] (t : CTree E C R) (r : R) :
+    MayReturnWith (fun _ _ => True) (interp (F := F) CTree.trigger t) r ↔ MayReturn t r := by
+  simp
 
 end MayReturnTest
