@@ -41,15 +41,14 @@ open Veir.Data
 -- coefficient reduced modulo 6.
 #guard ((2 : PrimeField 6)⁻¹).val = 1
 #guard ((4 : PrimeField 6)⁻¹).val = 5
--- Modulo 9 the power `2 ^ (9 - 2)` is 2, and `2 * 2 = 4` fails the llzk-lib assertion
--- `mod(f * result, p) == 1`. `2⁻¹` is 5, an inverse of 2. See `PrimeField.inv`.
+-- For a composite modulus the Fermat power `a ^ (p - 2)` need not invert a unit. Modulo 9 it is 2
+-- for `a = 2`, and `2 * 2 = 4`. `2⁻¹` is 5, an inverse of 2.
 #guard (2 : PrimeField 9) ^ (9 - 2) = 2 ∧ (2 : PrimeField 9) * 2 ^ (9 - 2) = 4
 #guard (2 : PrimeField 9)⁻¹ = 5 ∧ (2 : PrimeField 9) * 2⁻¹ = 1
 
 /--
 Checks every element `a` of `PrimeField p`. The inverse of zero is zero. For `a ≠ 0`,
-`a * a⁻¹ = 1` and `a⁻¹` is the Fermat inverse `a ^ (p - 2)` that llzk-lib computes. The module
-docstring of `Veir.Data.PrimeField.Basic` links to the llzk-lib code.
+`a * a⁻¹ = 1`, and for a prime `p` Fermat's little theorem gives `a⁻¹ = a ^ (p - 2)`.
 -/
 def checkInverses (p : Nat) : String :=
   if h : p = 0 then "the modulus is zero" else
@@ -93,11 +92,7 @@ info: ["ok", "ok", "ok", "ok", "ok", "ok", "ok"]
 #guard ((0 : PrimeField 1) ^ 0).val = 0
 #guard (0 : PrimeField 1) ^ 0 = 1
 
-/-! ## The values of the llzk-lib fold tests on babybear, and 64-bit and 254-bit moduli
-
-The babybear values are those of the llzk-lib test
-https://github.com/project-llzk/llzk-lib/blob/77d393690/test/Dialect/Felt/felt_const_fold.llzk
--/
+/-! ## Moduli of 31, 64 and 254 bits: babybear, goldilocks and bn254 -/
 
 /-- The babybear modulus `15 * 2^27 + 1`. -/
 abbrev babybear : Nat := 2013265921
@@ -299,7 +294,9 @@ example (p : Nat) [NeZero p] (a : PrimeField p) (n : Nat) :
 example (p : Nat) [NeZero p] (a : PrimeField p) (n : Nat) :
     a ^ Int.negSucc n = (a ^ (n + 1))⁻¹ := by simp
 
-/-! ## The operations agree with `FeltSemantics` for every modulus `p ≠ 0` and all arguments -/
+/-! ## The operations agree with `FeltSemantics` for every modulus `p ≠ 0` and all arguments
+
+`FeltSemantics` is the namespace of the functions in `Veir.Data.Felt`. -/
 
 example (p : Nat) [NeZero p] (v : Int) :
     FeltSemantics.reduce p v = (PrimeField.ofInt p v).val := by
