@@ -91,6 +91,7 @@ info: ["ok", "ok", "ok", "ok", "ok", "ok", "ok"]
 #guard ((0 : PrimeField 2) ^ 0).val = 1
 #guard (1 : PrimeField 1).val = 0
 #guard ((0 : PrimeField 1) ^ 0).val = 0
+#guard (0 : PrimeField 1) ^ 0 = 1
 
 /-! ## The values of the llzk-lib fold tests on babybear, and 64-bit and 254-bit moduli
 

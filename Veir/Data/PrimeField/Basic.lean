@@ -122,8 +122,8 @@ def neg (a : PrimeField p) : PrimeField p := ⟨-a.toFin⟩
 instance : Neg (PrimeField p) := ⟨neg⟩
 
 /--
-The power `a.val ^ n % p` with a natural-number exponent, computed by `Nat.powMod`. As in
-`modExp` of llzk-lib, `a ^ 0 = 1` for every `a`, zero included, unless `p = 1`.
+The power `a.val ^ n % p` with a natural-number exponent, computed by `Nat.powMod`. `a ^ 0 = 1`
+for every `a`, zero included.
 
 `felt.pow` takes its exponent as a field element and folds to `modExp` on its representative.
 The caller passes `b.val` as `n`.
