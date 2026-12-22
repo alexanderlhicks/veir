@@ -61,6 +61,10 @@ def answerTrue : (e : Unit ⊕ (ErrorEIn ⊕ UBEIn)) →
   | .inl _ => pure true
   | .inr e => CTree.trigger (SubE := ErrorE ⊕ₑ UBE) e
 
+/-- This tree chooses between `pure 9`, which has no events, and `askOnce`, which asks. -/
+def pureOrAsk : AskTree (fun _ : Unit => Bool) Nat :=
+  CTree.tau () fun b => if b then pure 9 else askOnce
+
 /-! ## Failure and undefined behavior return nothing under every answer restriction -/
 
 example (answers : (e : Unit ⊕ (ErrorEIn ⊕ UBEIn)) → (BoolE ⊕ₑ (ErrorE ⊕ₑ UBE)) e → Prop)
@@ -97,6 +101,10 @@ theorem capped_eq_seven {n r : Nat} (hn : n ≤ 10)
     (h : MayReturn (iter (capped (E := E) (C := C)) n) r) : r = 7 :=
   h.iter_induction (· ≤ 10) (· = 7) hn (fun a b ha hb => by grind [capped, countdown])
     (fun a v ha hv => by grind [capped, countdown])
+
+-- The hypotheses of `capped_eq_seven` hold together: from `0` the loop returns `7`.
+example : MayReturn (iter (capped (E := E) (C := C)) 0) 7 :=
+  (MayReturn.iter_iff _ _ _).mpr (.inl (by simp [capped, countdown]))
 
 -- From a state above `10` the loop exits with `0`.
 example : MayReturn (iter (capped (E := E) (C := C)) 11) 0 :=
@@ -165,6 +173,21 @@ theorem not_interp_fail_pure_four :
   rw [interp_fail_pure_iff]
   simp
 
+-- A choice between a branch without events and a branch with an event keeps only the results of
+-- the branch without events.
+theorem interp_fail_pureOrAsk_iff (r : Nat) :
+    MayReturn (interp (F := ErrorE ⊕ₑ UBE) (fun _ => fail) pureOrAsk) r ↔ r = 9 := by
+  simp [pureOrAsk, askOnce, ask, Bind.bind]
+
+-- Without the handler the branch with the event returns `1`.
+example : MayReturn pureOrAsk 1 := by
+  simp [pureOrAsk, askOnce, ask, Bind.bind]
+
+theorem not_interp_fail_pureOrAsk_one :
+    ¬ MayReturn (interp (F := ErrorE ⊕ₑ UBE) (fun _ => fail) pureOrAsk) 1 := by
+  rw [interp_fail_pureOrAsk_iff]
+  simp
+
 /-! ## `interp` with a handler that answers one value returns the continuation's result on it -/
 
 theorem interp_answerTrue_iff (r : Nat) :
@@ -202,6 +225,12 @@ theorem interp_trigger_askOnce_iff (r : Nat) :
     MayReturn (interp (F := CallE ⊕ₑ (BoolE ⊕ₑ (ErrorE ⊕ₑ UBE))) CTree.trigger (askOnce (C := C)))
       r ↔ r = 1 ∨ r = 2 := by
   simp [askOnce, ask, Bind.bind, or_comm]
+
+-- Lifting the effects of a loop keeps its results.
+theorem interp_trigger_countdown_iff {FIn : Type} {F : FIn → Type} [E -< F] (n r : Nat) :
+    MayReturn (interp (F := F) CTree.trigger (iter (countdown (E := E) (C := C)) n)) r ↔
+      r = 7 := by
+  rw [MayReturn.interp_trigger_iff, countdown_iff]
 
 /-! ## With every answer permitted, `simp` reduces `trigger` and `interp CTree.trigger` -/
 
