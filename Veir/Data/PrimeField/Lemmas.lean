@@ -362,7 +362,14 @@ theorem zpow_negSucc (a : PrimeField p) (n : Nat) : a ^ Int.negSucc n = (a ^ (n 
 
 @[simp, grind =]
 theorem zpow_neg_natCast (a : PrimeField p) (n : Nat) : a ^ (-(n : Int)) = (a ^ n)⁻¹ := by
-  cases n <;> grind [zpow_natCast a 0, inv_one]
+  cases n with
+  | zero => simpa [Semiring.pow_zero] using zpow_natCast a 0
+  | succ n => exact zpow_negSucc a n
+
+-- On Lean v4.35.0, `grind` rewrites `-(n : Int)` to `-1 * (n : Int)` before E-matching, so the
+-- left side of `zpow_neg_natCast` never matches. The pattern `a ^ n` adds an instance for each
+-- natural power, and `grind` normalizes the exponent of its left side.
+grind_pattern zpow_neg_natCast => a ^ n
 
 end NeZero
 
