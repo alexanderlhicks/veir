@@ -60,7 +60,10 @@ def add (a b : PrimeField p) : PrimeField p := ⟨a.toFin + b.toFin⟩
 
 instance : Add (PrimeField p) := ⟨add⟩
 
-/-- The difference, with representative `(p - b.val + a.val) % p`. -/
+/--
+The difference. Its representative is the integer `((a.val : Int) - b.val) % p`, which lies in
+`[0, p)`.
+-/
 def sub (a b : PrimeField p) : PrimeField p := ⟨a.toFin - b.toFin⟩
 
 instance : Sub (PrimeField p) := ⟨sub⟩
@@ -70,7 +73,10 @@ def mul (a b : PrimeField p) : PrimeField p := ⟨a.toFin * b.toFin⟩
 
 instance : Mul (PrimeField p) := ⟨mul⟩
 
-/-- The additive inverse, with representative `(p - a.val) % p`. The negation of zero is zero. -/
+/--
+The additive inverse. Its representative is the integer `(-(a.val : Int)) % p`, which lies in
+`[0, p)`.
+-/
 def neg (a : PrimeField p) : PrimeField p := ⟨-a.toFin⟩
 
 instance : Neg (PrimeField p) := ⟨neg⟩
