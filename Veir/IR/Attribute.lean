@@ -928,6 +928,19 @@ instance : Inhabited TensorType where
 def TensorType.numElements (type : TensorType) : Nat :=
   type.shape.foldl Nat.mul 1
 
+/--
+  A type whose values are tensors (`RuntimeValue.tensor`) has a tensor layout.
+  The layout is the builtin tensor type that has the same values, with their shape and element
+  type. A builtin tensor type is its own layout. An LLVM array type of `n` elements has the rank-1
+  layout of shape `#[n]`, and its element type may itself be an array type.
+  Every other attribute has no layout.
+-/
+@[expose, grind]
+def Attribute.tensorLayout? : Attribute → Option TensorType
+  | .tensorType type => some type
+  | .llvmArrayType type => some { shape := #[type.size], elementType := type.type }
+  | _ => none
+
 instance : Coe FunctionType LLVMFunctionType where
   coe := .mk
 
@@ -2176,6 +2189,14 @@ theorem isType_seqClockType type : (Attribute.of Seq.ClockType type).isType = tr
 theorem isType_seqFirMemType type : (Attribute.of Seq.FirMemType type).isType = true := by rfl
 @[simp, grind =]
 theorem isType_smtSortType type : (Attribute.of SMT.SortType type).isType = true := by rfl
+
+@[simp, grind =]
+theorem tensorLayout?_tensorType type : (of TensorType type).tensorLayout? = some type := by rfl
+@[simp, grind =]
+theorem tensorLayout?_llvmArrayType type : (of LLVM.ArrayType type).tensorLayout? =
+    some { shape := #[type.size], elementType := type.type } := by rfl
+@[simp, grind =]
+theorem tensorLayout?_vectorType type : (of VectorType type).tensorLayout? = none := by rfl
 
 end Attribute
 
