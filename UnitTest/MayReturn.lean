@@ -51,7 +51,7 @@ def askOnce : AskTree C Nat := do
   pure (if b then 1 else 2)
 
 /-- Only the answer `true` to the Boolean question is permitted. -/
-def onlyTrue : (e : Unit ⊕ (ErrorEIn ⊕ UBEIn)) → (BoolE ⊕ₑ (ErrorE ⊕ₑ UBE)) e → Prop
+def OnlyTrue : (e : Unit ⊕ (ErrorEIn ⊕ UBEIn)) → (BoolE ⊕ₑ (ErrorE ⊕ₑ UBE)) e → Prop
   | .inl _, b => b = true
   | .inr _, _ => True
 
@@ -138,16 +138,16 @@ theorem askLoop_iff (r : Nat) : MayReturn (iter (askLoop (C := C)) 1) r ↔ r = 
 /-! ## Restricting the answers removes the results of the other answers -/
 
 theorem askLoop_onlyTrue_iff (r : Nat) :
-    MayReturnWith onlyTrue (iter (askLoop (C := C)) 1) r ↔ r = 1 := by
+    MayReturnWith OnlyTrue (iter (askLoop (C := C)) 1) r ↔ r = 1 := by
   rw [MayReturnWith.iter_iff]
-  simp [askLoop, ask, Bind.bind, onlyTrue, MayReturnWith.iter_iff askLoop 0]
+  simp [askLoop, ask, Bind.bind, OnlyTrue, MayReturnWith.iter_iff askLoop 0]
 
-theorem not_askLoop_onlyTrue_two : ¬ MayReturnWith onlyTrue (iter (askLoop (C := C)) 1) 2 := by
+theorem not_askLoop_onlyTrue_two : ¬ MayReturnWith OnlyTrue (iter (askLoop (C := C)) 1) 2 := by
   rw [askLoop_onlyTrue_iff]
   simp
 
-theorem not_ask_onlyTrue_false : ¬ MayReturnWith onlyTrue (ask (C := C)) false := by
-  simp [ask, onlyTrue]
+theorem not_ask_onlyTrue_false : ¬ MayReturnWith OnlyTrue (ask (C := C)) false := by
+  simp [ask, OnlyTrue]
 
 /-! ## `interp` with a failing handler returns only through paths without events -/
 
@@ -210,12 +210,12 @@ def answerNot : (e : Unit ⊕ (ErrorEIn ⊕ UBEIn)) → AskTree C ((BoolE ⊕ₑ
 
 -- With only `true` permitted for the outer question, the inner question is answered `false`.
 theorem interp_answerNot_onlyTrue_iff (r : Nat) :
-    MayReturnWith onlyTrue (interp answerNot (askOnce (C := C))) r ↔ r = 2 := by
+    MayReturnWith OnlyTrue (interp answerNot (askOnce (C := C))) r ↔ r = 2 := by
   rw [MayReturnWith.interp_iff]
-  simp [askOnce, ask, answerNot, onlyTrue, Bind.bind]
+  simp [askOnce, ask, answerNot, OnlyTrue, Bind.bind]
 
 theorem not_interp_answerNot_onlyTrue_one :
-    ¬ MayReturnWith onlyTrue (interp answerNot (askOnce (C := C))) 1 := by
+    ¬ MayReturnWith OnlyTrue (interp answerNot (askOnce (C := C))) 1 := by
   rw [interp_answerNot_onlyTrue_iff]
   simp
 
