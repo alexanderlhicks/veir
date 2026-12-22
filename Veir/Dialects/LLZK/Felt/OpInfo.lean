@@ -8,6 +8,7 @@ public import Veir.ConstantMaterialization
 public import Veir.Interpreter.RuntimeValue.Basic
 public import Veir.Interpreter.Interp
 public import Veir.Data.Felt
+import Veir.Dialects.LLZK.Felt.Field
 meta import Veir.Meta.OpCode
 
 open Veir.Data
@@ -175,7 +176,7 @@ private def Felt.unaryOperand (fieldType : FeltType) (operands : Array RuntimeVa
 /-- Resolve the named field carried by the unique Felt result type. -/
 private def Felt.resultField? (resultTypes : Array TypeAttr) : Option (FeltType × Nat) := do
   let [⟨.feltType fieldType, _⟩] := resultTypes.toList | none
-  let prime ← FeltSemantics.prime? fieldType
+  let prime ← fieldType.prime?
   return (fieldType, prime)
 
 /-- Interpret the field-native Felt operations supported by the core interpreter. -/

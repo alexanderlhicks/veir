@@ -6,7 +6,6 @@ public import Veir.Interpreter.VariableState
 public import Veir.IR.WellFormed
 public import Veir.GlobalOpInfo
 public import Veir.DataLayout.RISCV64
-public import Veir.Data.Felt
 
 import Veir.Data.Comb.Basic
 import Veir.Data.HW.Basic

@@ -19,7 +19,7 @@ example (operands : Array RuntimeValue) (i : IntegerType) (b : LLVM.ByteType)
     (felt : FeltType) :
     ArrayConforms operands #[.of IntegerType i, .of LLVM.ByteType b, .of FloatType f,
       .of ModArithType m, .of RegisterType r, .of LLVM.PointerType p, .of FeltType felt] ↔
-    ∃ vi vb vf vm vr vp vfelt, Data.FeltSemantics.IsCanonical felt vfelt ∧
+    ∃ vi vb vf vm vr vp vfelt, felt.IsCanonical vfelt ∧
       operands = #[.int i.bitwidth vi, .byte b.bitwidth vb, .float f vf,
         .int m.modulus.type.bitwidth vm, .reg vr, .addr vp, .felt felt vfelt] := by
   simp
@@ -28,7 +28,7 @@ example (operands : Array RuntimeValue) (i : IntegerType) (b : LLVM.ByteType)
 example (operands : Array RuntimeValue) (unknown : TypeAttr) (felt : FeltType)
     (i : IntegerType) :
     ArrayConforms operands #[.of FeltType felt, unknown, .of IntegerType i] ↔
-    ∃ x, Data.FeltSemantics.IsCanonical felt x ∧
+    ∃ x, felt.IsCanonical x ∧
       ∃ v, Conforms v unknown ∧
         ∃ y, operands = #[.felt felt x, v, .int i.bitwidth y] := by
   simp
