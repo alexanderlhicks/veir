@@ -222,6 +222,13 @@ theorem Conforms.record {members} {ty : TypeAttr} :
   · rintro ⟨t, rfl, hc⟩
     exact Conforms.llvmStructType.mpr ⟨members, rfl, hc⟩
 
+/-- A value that conforms to a type with a tensor layout is a tensor of the shape of the layout. -/
+@[grind →]
+theorem Conforms.exists_eq_tensor_of_tensorLayout?_eq_some {v : RuntimeValue} {ty : TypeAttr}
+    {layout : TensorType} (hv : v.Conforms ty) (hlayout : ty.val.tensorLayout? = some layout) :
+    ∃ elements, v = .tensor layout.shape elements := by
+  cases v <;> grind [Conforms]
+
 @[expose]
 def ArrayConforms (source : Array RuntimeValue) (target : Array TypeAttr) : Prop :=
   source.size = target.size ∧ ∀ (i : Nat) (_ : i < source.size), source[i]!.Conforms target[i]!
