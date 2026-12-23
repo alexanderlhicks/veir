@@ -25,6 +25,7 @@ import UnitTest.TensorRuntimeValue
 import UnitTest.RecordRuntimeValue
 import UnitTest.LLVMArrayRuntimeValue
 import UnitTest.RuntimeValueMember
+import UnitTest.RuntimeValuePoison
 import UnitTest.FoldDecision
 import UnitTest.SideEffectInterfaces
 import UnitTest.RegionKindInterfaces
