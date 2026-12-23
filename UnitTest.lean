@@ -43,3 +43,4 @@ import UnitTest.DataLayout
 import UnitTest.RegisterStack
 import UnitTest.ResultsConform
 import UnitTest.PrimeField
+import UnitTest.Felt

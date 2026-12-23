@@ -2,11 +2,9 @@ module
 
 public import Veir.Interpreter.RuntimeValue.Basic
 public import Veir.GlobalOpInfo
-public import Veir.Data.Felt
+public import Veir.Dialects.LLZK.Felt.Field
 
 public section
-
-open Veir.Data
 
 namespace Veir
 
@@ -30,7 +28,7 @@ def Conforms (val : RuntimeValue) (ty : TypeAttr) : Prop :=
   | .reg _, ⟨.registerType _, _⟩ => True
   | .addr _, ⟨.llvmPointerType _, _⟩ => True
   | .felt fieldType value, ⟨.feltType expectedType, _⟩ =>
-    fieldType = expectedType ∧ FeltSemantics.IsCanonical fieldType value
+    fieldType = expectedType ∧ fieldType.IsCanonical value
   | .tensor shape elements, ty =>
     match ty.val.tensorLayout? with
     | some layout =>
@@ -117,13 +115,25 @@ theorem Conforms.llvmPointerType :
     simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject] <;>
     constructor <;> rintro ⟨⟩ <;> grind
 
+/--
+  A value conforms to a felt type exactly when it is a `felt` value of the same field type whose
+  payload is canonical for that type. A payload is canonical when the type names a built-in field
+  and the payload is less than the modulus of that field (`FeltType.IsCanonical`).
+-/
 @[simp, grind =]
 theorem Conforms.feltType {runtimeValue feltTy} :
     Conforms runtimeValue (.of FeltType feltTy) ↔
-    ∃ val, runtimeValue = .felt feltTy val ∧ FeltSemantics.IsCanonical feltTy val := by
+    ∃ val, runtimeValue = .felt feltTy val ∧ feltTy.IsCanonical val := by
   cases runtimeValue <;> unfold Conforms <;>
     simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject] <;>
     constructor <;> rintro ⟨⟩ <;> grind
+
+/--
+info: 'Veir.RuntimeValue.Conforms.feltType' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs in
+#print axioms Conforms.feltType
 
 /--
   A tensor value carries the type's shape, with one element per entry of the
