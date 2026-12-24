@@ -188,6 +188,14 @@ example (p : Nat) [NeZero p] (a : PrimeField p) : ((a.val : Nat) : PrimeField p)
 example (p : Nat) [NeZero p] (a : PrimeField p) : ((p : Nat) : PrimeField p) * a = 0 := by grind
 example (p : Nat) [NeZero p] (a : PrimeField p) (n : Nat) :
     a.zpow (-(n : Int)) = (a ^ n)⁻¹ := by grind
+example (p : Nat) [NeZero p] (a : PrimeField p) (n : Nat) (h : a ^ n = 0) :
+    a ^ (-(n : Int)) = 0 := by grind
+example (p : Nat) [NeZero p] (a b : PrimeField p) (n : Nat) (h : a ^ n = b ^ n) :
+    a ^ (-(n : Int)) = b ^ (-(n : Int)) := by grind
+example (p : Nat) [NeZero p] (a : PrimeField p) (n : Nat) :
+    a ^ Int.negSucc n = (a ^ (n + 1))⁻¹ := by grind
+example (p : Nat) [NeZero p] (a : PrimeField p) (n : Nat) (h : a ^ (n + 1) = 0) :
+    a ^ Int.negSucc n = 0 := by grind
 example (p : Nat) [IsPrime p] (h : (1 : PrimeField p) = 0) : False := by grind
 
 /-! ## `ofFin` and `toFin` have the representative `val` -/

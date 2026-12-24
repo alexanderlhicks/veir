@@ -27,6 +27,31 @@ exponent to a power with a natural exponent or to the inverse of such a power.
 
 public section
 
+open Fin.NatCast in
+@[local grind hom] private theorem Lean.Grind.Fin.val_natCast (n : Nat) [NeZero n] (a : Nat) :
+    (NatCast.natCast a : Fin n).val = a % n := rfl
+
+open Fin.IntCast in
+@[local grind hom] private theorem Lean.Grind.Fin.val_intCast (n : Nat) [NeZero n] (i : Int) :
+    (IntCast.intCast i : Fin n).val = (i % n).toNat := by
+  have hn : n ≠ 0 := NeZero.ne n
+  change (Fin.intCast i : Fin n).val = _
+  unfold Fin.intCast
+  split
+  next h => rw [Fin.val_ofNat, Int.emod_natAbs_of_nonneg h]
+  next h =>
+    have h : i < 0 := by omega
+    change (n - i.natAbs % n) % n = _
+    rw [Int.emod_natAbs_of_neg h hn]
+    have h₁ := Int.emod_nonneg i (b := n) (by omega)
+    have h₂ := Int.emod_lt_of_pos i (b := n) (by omega)
+    split
+    next hd => simp [Int.emod_eq_zero_of_dvd hd]
+    next hd =>
+      have : i % n ≠ 0 := fun h => hd (Int.dvd_of_emod_eq_zero h)
+      rw [Nat.mod_eq_of_lt (by omega)]
+      omega
+
 namespace Veir.Data
 
 open Lean.Grind
@@ -219,7 +244,7 @@ instance instCommRing : CommRing (PrimeField p) where
   neg_add_cancel a := by grind
   sub_eq_add_neg a b := by grind
   neg_zsmul i a := by grind
-  zsmul_natCast_eq_nsmul n a := by grind
+  zsmul_natCast_eq_nsmul n a := by grind [Ring.zsmul_natCast_eq_nsmul]
   intCast_ofNat n := by grind [Ring.intCast_ofNat]
   intCast_neg i := by grind [Ring.intCast_neg]
   mul_comm a b := by grind
@@ -337,7 +362,14 @@ theorem zpow_negSucc (a : PrimeField p) (n : Nat) : a ^ Int.negSucc n = (a ^ (n 
 
 @[simp, grind =]
 theorem zpow_neg_natCast (a : PrimeField p) (n : Nat) : a ^ (-(n : Int)) = (a ^ n)⁻¹ := by
-  cases n <;> grind [zpow_natCast a 0, inv_one]
+  cases n with
+  | zero => simpa [Semiring.pow_zero] using zpow_natCast a 0
+  | succ n => exact zpow_negSucc a n
+
+-- On Lean v4.35.0, `grind` rewrites `-(n : Int)` to `-1 * (n : Int)` before E-matching, so the
+-- left side of `zpow_neg_natCast` never matches. The pattern `a ^ n` adds an instance for each
+-- natural power, and `grind` normalizes the exponent of its left side.
+grind_pattern zpow_neg_natCast => a ^ n
 
 end NeZero
 
