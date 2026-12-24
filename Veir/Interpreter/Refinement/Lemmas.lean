@@ -53,6 +53,20 @@ theorem RuntimeValue.isRefinedBy_float_iff {ty ty' : FloatType}
       ∃ (h : ty = ty'), s ⊒ h ▸ t := by
   rw [RuntimeValue.isRefinedBy.eq_def]
 
+/-- Vectors refine when they have the same lane width and lane count, and refine lane-wise. -/
+@[simp, grind =]
+theorem RuntimeValue.isRefinedBy_vec_iff {bw bw' : Nat} {s : Array (Data.LLVM.Int bw)}
+    {t : Array (Data.LLVM.Int bw')} :
+    RuntimeValue.vec bw s ⊒ .vec bw' t ↔
+      ∃ h : bw = bw', s.size = t.size ∧
+        ∀ (i : Nat) (hs : i < s.size) (ht : i < t.size), (s[i]).cast h ⊒ t[i] := by
+  rw [RuntimeValue.isRefinedBy.eq_def]
+
+@[simp, grind =]
+theorem RuntimeValue.isRefinedBy_ioAddr_iff {s t : Nat} :
+    RuntimeValue.ioAddr s ⊒ .ioAddr t ↔ s = t := by
+  rw [RuntimeValue.isRefinedBy.eq_def]
+
 /--
   Same-shape tensors refine exactly when their flat elements refine pointwise.
   Differently shaped tensors never refine.
