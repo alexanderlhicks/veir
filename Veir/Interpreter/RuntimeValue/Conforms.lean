@@ -17,7 +17,7 @@ namespace RuntimeValue
   A predicate indicating whether a `RuntimeValue` is a value that is a runtime value
   of a given `TypeAttr`.
 -/
-@[expose]
+@[expose, single_eq]
 def Conforms (val : RuntimeValue) (ty : TypeAttr) : Prop :=
   match val, ty with
   | .int bw _, ⟨.integerType intType, _⟩ => intType.bitwidth = bw
@@ -29,6 +29,8 @@ def Conforms (val : RuntimeValue) (ty : TypeAttr) : Prop :=
   | .addr _, ⟨.llvmPointerType _, _⟩ => True
   | .felt fieldType value, ⟨.feltType expectedType, _⟩ =>
     fieldType = expectedType ∧ fieldType.IsCanonical value
+  | .vec bw lanes, ⟨.vectorType vecType, _⟩ => vecConforms bw lanes.size vecType = true
+  | .ioAddr _, ⟨.ioAddressType _, _⟩ => True
   | .tensor shape elements, ty =>
     match ty.val.tensorLayout? with
     | some layout =>
@@ -44,20 +46,27 @@ def Conforms (val : RuntimeValue) (ty : TypeAttr) : Prop :=
   | _, _ => False
 termination_by val
 
-/-- Decide conformance recursively, including tensor sizes, tensor elements and record members. -/
-def decidableConforms (val : RuntimeValue) (ty : TypeAttr) : Decidable (Conforms val ty) := by
+/-
+Decides `Conforms`. This is a separate `def`, whose body is not exported, rather than the body of
+the instance, which is: `split` refers to a splitter that is private to this module, so an
+importer could not unfold the instance.
+
+TODO: Once a Lean release includes leanprover/lean4#17377, which makes such splitters public,
+build the instance with `split` again and remove `decideConforms`.
+-/
+def decideConforms (val : RuntimeValue) (ty : TypeAttr) : Decidable (Conforms val ty) := by
   unfold Conforms
   split <;> try infer_instance
   · next shape elements =>
       have (layout : TensorType) (h) (i : Fin elements.size) :=
-        decidableConforms elements[i] ⟨layout.elementType, h⟩
+        decideConforms elements[i] ⟨layout.elementType, h⟩
       split <;> infer_instance
   · next members structType _ =>
-      have (i : Fin members.size) (h) := decidableConforms members[i] ⟨structType.body[i.val]!, h⟩
+      have (i : Fin members.size) (h) := decideConforms members[i] ⟨structType.body[i.val]!, h⟩
       infer_instance
 termination_by val
 
-instance : Decidable (Conforms val ty) := decidableConforms val ty
+instance : Decidable (Conforms val ty) := decideConforms val ty
 
 @[simp, grind =]
 theorem Conforms.integerType :
@@ -238,6 +247,17 @@ theorem Conforms.exists_eq_tensor_of_tensorLayout?_eq_some {v : RuntimeValue} {t
     {layout : TensorType} (hv : v.Conforms ty) (hlayout : ty.val.tensorLayout? = some layout) :
     ∃ elements, v = .tensor layout.shape elements := by
   cases v <;> grind [Conforms]
+
+@[simp, grind =]
+theorem Conforms.vectorType {runtimeValue vecType} :
+    Conforms runtimeValue (.of VectorType vecType) ↔
+    ∃ bw lanes, runtimeValue = .vec bw lanes ∧ vecConforms bw lanes.size vecType = true := by
+  cases runtimeValue <;> unfold Conforms <;>
+    simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, Attribute.tensorLayout?] <;>
+    simp_all
+  constructor
+  · intro h; exact ⟨_, _, ⟨rfl, HEq.rfl⟩, h⟩
+  · rintro ⟨bw, lanes, ⟨rfl, h⟩, h2⟩; cases h; exact h2
 
 @[expose]
 def ArrayConforms (source : Array RuntimeValue) (target : Array TypeAttr) : Prop :=

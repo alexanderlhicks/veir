@@ -45,6 +45,10 @@ def RuntimeValue.isRefinedBy (source target : RuntimeValue) : Prop :=
   | .reg s, .reg t => s = t
   | .felt fieldType s, .felt fieldType' t => fieldType = fieldType' ∧ s = t
   | .float ty s, .float ty' t => ∃ h : ty = ty', s ⊒ h ▸ t
+  | .vec bw s, .vec bw' t =>
+      ∃ h : bw = bw', s.size = t.size ∧
+        ∀ (i : Nat) (hs : i < s.size) (ht : i < t.size), (s[i]).cast h ⊒ t[i]
+  | .ioAddr s, .ioAddr t => s = t
   | .tensor sShape s, .tensor tShape t =>
     sShape = tShape ∧ s.size = t.size ∧ ∀ i : Fin s.size, isRefinedBy s[i] t[i.val]!
   | .record s, .record t => s.size = t.size ∧ ∀ i : Fin s.size, isRefinedBy s[i] t[i.val]!

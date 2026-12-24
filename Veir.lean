@@ -17,10 +17,12 @@ import Veir.PatternRewriter.Basic
 import Veir.PatternRewriter.CTreeDeadCode
 import Veir.PatternRewriter.Puddle
 import Veir.Interfaces.FoldInterfaces
+import Veir.Dialects.FoldCorrectness
 import Veir.Interfaces.ControlFlowInterfaces
 import Veir.Passes.ArithToLLVM.Proofs
 import Veir.Passes.Canonicalize.Proofs
 import Veir.Passes.RISCVCombines.Proofs
+import Veir.Passes.LLVMToGMIR.Proofs
 import Veir.Benchmarks
 import Veir.Input
 import Veir.Parser.Lexer
@@ -28,11 +30,13 @@ import Veir.Interpreter
 import Veir.Interpreter.MayReturn
 import Veir.Interpreter.CTreeInterpreter.MayReturn
 import Veir.Dialects.Builtin.InterpreterLemmas
+import Veir.Interpreter.Memory.Lemmas
 import Veir.Dialects.RISCV_RegAlloc.InterpreterLemmas
 import Veir.Dominance
 import Veir.Passes.InstructionSelection.Proofs
 import Veir.Passes.InstructionSelection.Proofs.I32
 import Veir.Dialects.LLVM.Lemmas
+import Veir.Dialects.GMIR.Lemmas
 import Veir.Dialects.RISCV_Cf.Lemmas
 import Veir.Passes.CastsReconciliation.Reconciliation
 import Veir.Passes.Legalization.Proofs
@@ -40,11 +44,7 @@ import Veir.Passes.Legalization.Proofs
 -- FIXME: These modules are otherwise orphans and would not be compiled.
 import Veir.Analysis.DataFlow.SparseFact
 import Veir.Analysis.DataFlow.SparseForwardDataFlowAnalysis
-import Veir.Data.FP.EScientificBV
-import Veir.Data.FP.EScientificBV.Basic
-import Veir.Data.FP.EScientificBV.ToExtRat
-import Veir.Data.FP.ExtRat
-import Veir.Data.FP.FP
 import Veir.Interfaces
+import Veir.Dialects.IO.Interpreter
 import Veir.Dialects.LLVM.Interpreter
 import Veir.Dialects.ResultsConform

@@ -51,6 +51,10 @@ theorem member?_addr {x i} : (addr x).member? i = none := by simp only [member?]
 theorem member?_reg {x i} : (reg x).member? i = none := by simp only [member?]
 @[simp, grind =]
 theorem member?_felt {t x i} : (felt t x).member? i = none := by simp only [member?]
+@[simp, grind =]
+theorem member?_vec {w x i} : (vec w x).member? i = none := by simp only [member?]
+@[simp, grind =]
+theorem member?_ioAddr {x i} : (ioAddr x).member? i = none := by simp only [member?]
 
 @[simp, grind =]
 theorem setMember?_record {members : Array RuntimeValue} {i : Nat} {x : RuntimeValue} :
@@ -78,6 +82,10 @@ theorem setMember?_addr {x i y} : (addr x).setMember? i y = none := by simp only
 theorem setMember?_reg {x i y} : (reg x).setMember? i y = none := by simp only [setMember?]
 @[simp, grind =]
 theorem setMember?_felt {t x i y} : (felt t x).setMember? i y = none := by simp only [setMember?]
+@[simp, grind =]
+theorem setMember?_vec {w x i y} : (vec w x).setMember? i y = none := by simp only [setMember?]
+@[simp, grind =]
+theorem setMember?_ioAddr {x i y} : (ioAddr x).setMember? i y = none := by simp only [setMember?]
 
 @[simp, grind =]
 theorem memberAtPath?_nil {v : RuntimeValue} : v.memberAtPath? [] = some v := by
@@ -226,7 +234,9 @@ theorem memberType?_eq_none_of_tensorLayout?_eq_none_of_forall_ne {ty : TypeAttr
     (hstruct : ∀ structType, ty ≠ .of LLVM.StructType structType) : ty.memberType? i = none := by
   obtain ⟨attr, isType⟩ := ty
   simp only [memberType?]
-  split <;> grind [of_def, Attribute.of_def]
+  split
+  · next _ structType => exact absurd (by grind [of_def, Attribute.of_def]) (hstruct structType)
+  · grind
 
 @[simp, grind =]
 theorem memberType?_integerType {t i} : (of IntegerType t).memberType? i = none :=
