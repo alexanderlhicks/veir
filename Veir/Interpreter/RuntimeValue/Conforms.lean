@@ -54,6 +54,7 @@ importer could not unfold the instance.
 TODO: Once a Lean release includes leanprover/lean4#17377, which makes such splitters public,
 build the instance with `split` again and remove `decideConforms`.
 -/
+/-- Decide conformance recursively, including tensor sizes, tensor elements and record members. -/
 def decideConforms (val : RuntimeValue) (ty : TypeAttr) : Decidable (Conforms val ty) := by
   unfold Conforms
   split <;> try infer_instance
