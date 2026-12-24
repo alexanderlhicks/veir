@@ -254,11 +254,11 @@ theorem Conforms.vectorType {runtimeValue vecType} :
     Conforms runtimeValue (.of VectorType vecType) ↔
     ∃ bw lanes, runtimeValue = .vec bw lanes ∧ vecConforms bw lanes.size vecType = true := by
   cases runtimeValue <;> unfold Conforms <;>
-    simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, Attribute.tensorLayout?] <;>
-    simp_all
+    simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, Attribute.tensorLayout?,
+      reduceCtorEq, false_and, exists_false]
   constructor
-  · intro h; exact ⟨_, _, ⟨rfl, HEq.rfl⟩, h⟩
-  · rintro ⟨bw, lanes, ⟨rfl, h⟩, h2⟩; cases h; exact h2
+  · intro h; exact ⟨_, _, rfl, h⟩
+  · rintro ⟨bw, lanes, h, h2⟩; cases h; exact h2
 
 @[expose]
 def ArrayConforms (source : Array RuntimeValue) (target : Array TypeAttr) : Prop :=

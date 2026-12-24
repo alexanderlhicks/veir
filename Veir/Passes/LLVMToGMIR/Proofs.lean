@@ -355,15 +355,13 @@ theorem byte_int_bitcast_valid : Puddle.CTree.Pattern.Valid lowerByteIntBitcast 
     simp only [isByteIntBitcast] at hcast
     split at hcast
     · -- byte to integer: the cast chooses the poison bits of the byte
-      cases value <;> simp at hconf
-      obtain ⟨rfl, -⟩ := hconf
+      obtain ⟨value, rfl⟩ := RuntimeValue.Conforms.byteType.mp hconf
       simp at hcast
       simp_all [Llvm.bitcastValue, MemoryState.isRefinedBy_refl, ControlFlowAction.optionIsRefinedBy,
         -Attribute.integerType_eq_of, -Attribute.byteType_eq_of]
       exact Data.LLVM.Byte.toInt_isRefinedBy_freezeWith (by omega) _
     · -- integer to byte: `Data.LLVM.Byte.fromInt` on both sides
-      cases value <;> simp at hconf
-      obtain ⟨rfl, -⟩ := hconf
+      obtain ⟨value, rfl⟩ := RuntimeValue.Conforms.integerType.mp hconf
       simp at hcast
       simp_all [Llvm.bitcastValue, MemoryState.isRefinedBy_refl, ControlFlowAction.optionIsRefinedBy,
         -Attribute.integerType_eq_of, -Attribute.byteType_eq_of]
@@ -375,8 +373,7 @@ theorem round_trip_valid :
     rintro ⟨a, _⟩ ⟨a', _⟩ value hconf _ _ value' x x' hcast _ _ i hi b hb hw hpos memory
     dsimp only at hi hb
     subst hi hb
-    cases value <;> simp at hconf
-    obtain ⟨rfl, -⟩ := hconf
+    obtain ⟨value, rfl⟩ := RuntimeValue.Conforms.integerType.mp hconf
     simp_all [MemoryState.isRefinedBy_refl, ControlFlowAction.optionIsRefinedBy,
       -Attribute.integerType_eq_of, -Attribute.byteType_eq_of]
 
