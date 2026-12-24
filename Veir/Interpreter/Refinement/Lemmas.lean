@@ -5,6 +5,7 @@ public import Veir.Interpreter.Refinement.Basic
 import all Veir.Interpreter.Refinement.Basic
 import all Veir.Interpreter.RuntimeValue.Member
 import Veir.Data.LLVM.Ptr.Lemmas
+import Veir.ForLean.OfFn
 
 public section
 
