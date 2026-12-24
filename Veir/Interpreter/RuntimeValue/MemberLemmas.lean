@@ -260,6 +260,12 @@ theorem memberType?_registerType {t i} : (of RegisterType t).memberType? i = non
 theorem memberType?_llvmPointerType {t i} : (of LLVM.PointerType t).memberType? i = none :=
   memberType?_eq_none_of_tensorLayout?_eq_none_of_forall_ne (by grind) (by grind)
 @[simp, grind =]
+theorem memberType?_vectorType {t i} : (of VectorType t).memberType? i = none :=
+  memberType?_eq_none_of_tensorLayout?_eq_none_of_forall_ne (by grind) (by grind)
+@[simp, grind =]
+theorem memberType?_ioAddressType {t i} : (of Io.AddressType t).memberType? i = none :=
+  memberType?_eq_none_of_tensorLayout?_eq_none_of_forall_ne (by grind) (by grind)
+@[simp, grind =]
 theorem memberType?_feltType {t i} : (of FeltType t).memberType? i = none :=
   memberType?_eq_none_of_tensorLayout?_eq_none_of_forall_ne (by grind) (by grind)
 
