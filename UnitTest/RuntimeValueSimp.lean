@@ -46,6 +46,15 @@ example (operands : Array RuntimeValue) (t : TensorType) :
       operands = #[.tensor t.shape elems] := by
   simp
 
+/-! I/O address values simplify through `Conforms.ioAddressType`. -/
+example (operands : Array RuntimeValue) (t : Io.AddressType) :
+    ArrayConforms operands #[.of Io.AddressType t] ↔ ∃ a, operands = #[.ioAddr a] := by
+  simp
+
+example (v : RuntimeValue) (t : Io.AddressType) (h : Conforms v (.of Io.AddressType t)) :
+    ∃ a, v = .ioAddr a := by
+  grind
+
 /-! # Simplification of `isRefinedBy` with `simp` and `grind`. -/
 
 /-! I/O addresses refine exactly when they are equal. -/

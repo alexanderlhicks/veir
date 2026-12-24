@@ -260,6 +260,14 @@ theorem Conforms.vectorType {runtimeValue vecType} :
   · intro h; exact ⟨_, _, rfl, h⟩
   · rintro ⟨bw, lanes, h, h2⟩; cases h; exact h2
 
+@[simp, grind =]
+theorem Conforms.ioAddressType {runtimeValue ioAddressType} :
+    Conforms runtimeValue (.of Io.AddressType ioAddressType) ↔
+    ∃ val, runtimeValue = .ioAddr val := by
+  cases runtimeValue <;> unfold Conforms <;>
+    simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject] <;>
+    constructor <;> rintro ⟨⟩ <;> grind
+
 @[expose]
 def ArrayConforms (source : Array RuntimeValue) (target : Array TypeAttr) : Prop :=
   source.size = target.size ∧ ∀ (i : Nat) (_ : i < source.size), source[i]!.Conforms target[i]!
