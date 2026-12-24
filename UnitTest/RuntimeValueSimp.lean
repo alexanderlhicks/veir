@@ -1,6 +1,7 @@
 module
 
 import Veir.Interpreter.RuntimeValue.ArrayConformsSimp
+import Veir.Interpreter.Refinement.Lemmas
 
 open Veir Veir.RuntimeValue
 
@@ -43,4 +44,38 @@ example (operands : Array RuntimeValue) (t : TensorType) :
       (elems.size = t.numElements ∧
         ∃ h : t.elementType.isType, ∀ e ∈ elems, Conforms e ⟨t.elementType, h⟩) ∧
       operands = #[.tensor t.shape elems] := by
+  simp
+
+/-! I/O address values simplify through `Conforms.ioAddressType`. -/
+example (operands : Array RuntimeValue) (t : Io.AddressType) :
+    ArrayConforms operands #[.of Io.AddressType t] ↔ ∃ a, operands = #[.ioAddr a] := by
+  simp
+
+example (v : RuntimeValue) (t : Io.AddressType) (h : Conforms v (.of Io.AddressType t)) :
+    ∃ a, v = .ioAddr a := by
+  grind
+
+/-! # Simplification of `isRefinedBy` with `simp` and `grind`. -/
+
+/-! I/O addresses refine exactly when they are equal. -/
+example (a b : Nat) : RuntimeValue.ioAddr a ⊒ .ioAddr b ↔ a = b := by
+  simp
+
+example (a b : Nat) (h : RuntimeValue.ioAddr a ⊒ .ioAddr b) : a = b := by
+  grind
+
+/-! Vectors refine lane by lane, at the same lane width and lane count. -/
+example (x y : Data.LLVM.Int 8) : RuntimeValue.vec 8 #[x] ⊒ .vec 8 #[y] ↔ x ⊒ y := by
+  simp
+
+example : RuntimeValue.vec 8 #[.poison, .val 3] ⊒ .vec 8 #[.val 11, .val 3] := by
+  grind [Data.LLVM.Int.isRefinedBy_eq]
+
+example : ¬ RuntimeValue.vec 8 #[.val 11] ⊒ .vec 8 #[.poison] := by
+  simp [Data.LLVM.Int.isRefinedBy_eq]
+
+example : ¬ RuntimeValue.vec 8 #[.poison] ⊒ .vec 8 #[.poison, .poison] := by
+  simp
+
+example : ¬ RuntimeValue.vec 8 #[.poison] ⊒ .vec 16 #[.poison] := by
   simp

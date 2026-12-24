@@ -11,8 +11,11 @@ public import Veir.IR.Dominance
 public import Veir.Dominance.Basic
 
 import all Veir.Verifier.Basic
+import all Veir.IR.Attribute
+import all Veir.Dialects.Arith.OpInfo
 import all Veir.Dialects.LLVM.OpInfo
 import all Veir.Dialects.ModArith.OpInfo
+import all Veir.Dialects.RISCV.OpInfo
 
 namespace Veir
 
@@ -208,6 +211,7 @@ private def WfIRContext.verifyLLVMAliasInitializers (ctx : WfIRContext OpCode) :
     | none => pure ()
 
 /-- The decoded bytes of a symbol reference, with nested references joined by `::`. -/
+@[single_eq]
 private def symbolRefAttrBytes : Attribute → Option ByteArray
   | .flatSymbolRefAttr f => symbolRefBytes f.value
   | .symbolRefAttr s => do
@@ -704,6 +708,28 @@ theorem OperationPtr.Verified.arith_addi {op : OperationPtr} {opInBounds}
     op.IsVerifiedIntegerBinop ctx := OperationPtr.Verified.integerBinop opVerify <| by
   simp [← getOpType!_eq_getOpType, opType]
 
+/-- The operand and result types of a verified `arith.addui_extended`: both operands and the sum
+share one integer type, and the carry is `i1`. -/
+theorem OperationPtr.Verified.arith_addui_extended {ctx : WfIRContext OpCode} {op : OperationPtr}
+    {opInBounds} (opVerify : op.Verified ctx opInBounds)
+    (opType : op.getOpType! ctx.raw = .arith .addui_extended) :
+    ∃ type carry : IntegerType, carry.bitwidth = 1 ∧
+      op.getOperandTypes! ctx.raw = #[(type : TypeAttr), (type : TypeAttr)] ∧
+      op.getResultTypes! ctx.raw = #[(type : TypeAttr), (carry : TypeAttr)] := by
+  simp only [OperationPtr.Verified, OperationPtr.verifyLocalInvariants,
+    HasOpInfo.verifyLocalInvariants, OpCode.verifyLocalInvariants,
+    ← OperationPtr.getOpType!_eq_getOpType, opType, Arith.verifyLocalInvariants,
+    OperationPtr.verifyArithExtendedOp, OperationPtr.verifyPlainOpCounts,
+    OperationPtr.verifyOpCounts, OperationPtr.verifyNonOperandCounts,
+    OperationPtr.verifyOperandTypesMatch, OperationPtr.verifyResultTypeMatches,
+    TypeAttr.verifyIntegerType, TypeAttr.verifyI1, ne_eq, bind, Except.bind, throw,
+    throwThe, MonadExceptOf.throw, pure, Except.pure, ite_true] at opVerify
+  have hCounts : op.getNumOperands! ctx.raw = 2 ∧ op.getNumResults! ctx.raw = 2 := by grind
+  simp [Array.ext_iff, TypeAttr.inj, ← Attribute.integerType_eq_of,
+    OperationPtr.getOperandTypes!.size_eq_getNumOperands!,
+    OperationPtr.getResultTypes!.size_eq_getNumResults!, hCounts, Nat.forall_lt_succ_left']
+  grind
+
 theorem OperationPtr.Verified.arith_andi {op : OperationPtr} {opInBounds}
     (opVerify : op.Verified ctx opInBounds) (opType : op.getOpType! ctx.raw = .arith .andi) :
     op.IsVerifiedIntegerBinop ctx := OperationPtr.Verified.integerBinop opVerify <| by
@@ -1194,6 +1220,30 @@ theorem OperationPtr.Verified.mod_arith_constant {op : OperationPtr} {opInBounds
     at hPlainOpCounts hModArithType hAttr
   grind
 
+/-- The operand and result types of a verified `riscv.andi`: one register each, possibly with
+different allocations. -/
+theorem OperationPtr.Verified.riscv_andi {ctx : WfIRContext OpCode} {op : OperationPtr}
+    {opInBounds} (opVerify : op.Verified ctx opInBounds)
+    (opType : op.getOpType! ctx.raw = .riscv .andi) :
+    ∃ operandType resultType : RegisterType,
+      op.getOperandTypes! ctx.raw = #[(operandType : TypeAttr)] ∧
+      op.getResultTypes! ctx.raw = #[(resultType : TypeAttr)] := by
+  simp only [OperationPtr.Verified, OperationPtr.verifyLocalInvariants,
+    HasOpInfo.verifyLocalInvariants, OpCode.verifyLocalInvariants,
+    ← OperationPtr.getOpType!_eq_getOpType, opType, Riscv.verifyLocalInvariants] at opVerify
+  obtain ⟨_, hTypes, hCounts⟩ := Except.bind_eq_ok.mp opVerify
+  simp only [OperationPtr.verifyRISCVimm12, OperationPtr.verifyPlainOpCounts,
+    OperationPtr.verifyOpCounts, OperationPtr.verifyNonOperandCounts, ne_eq, bind,
+    Except.bind, throw, throwThe, MonadExceptOf.throw, pure, Except.pure] at hCounts
+  have hCounts : (op.getOperandTypes! ctx.raw).size = 1 ∧
+      op.getNumResults ctx.raw opInBounds = 1 := by grind
+  simp [OperationPtr.verifyRISCVRegisterTypes, hCounts, bind, Except.bind, throw,
+    throwThe, MonadExceptOf.throw, pure, Except.pure] at hTypes
+  simp [Array.ext_iff, TypeAttr.inj, ← Attribute.registerType_eq_of, hCounts,
+    OperationPtr.getResultTypes!.size_eq_getNumResults!,
+    OperationPtr.getNumResults!_eq_getNumResults opInBounds]
+  grind
+
 /-- Structural facts guaranteed for a verified `func.func`: it has no operands, results, or
 successors, and exactly one region (its body). -/
 theorem OperationPtr.Verified.func_func {op : OperationPtr} {opInBounds}
@@ -1207,6 +1257,49 @@ theorem OperationPtr.Verified.func_func {op : OperationPtr} {opInBounds}
     verifyNonOperandCounts, ← getOpType!_eq_getOpType, opType, ne_eq, bind, Except.bind, throw,
     throwThe, MonadExceptOf.throw, pure, Except.pure, ite_not] at opVerify
   grind
+
+/-!
+## Types of verified operations
+
+What `IsFromVerifiedOp` says about the declared types of an operation.
+-/
+
+/-- The result of a verified `llvm.icmp` is an `i1`. -/
+theorem IsFromVerifiedOp.llvm_icmp_resultType {operandTypes : Array TypeAttr}
+    {resultType : TypeAttr} {props : propertiesOf (OpCode.llvm .icmp)}
+    (h : IsFromVerifiedOp (.llvm .icmp) operandTypes #[resultType] props) :
+    ∃ i : IntegerType, resultType = .of IntegerType i ∧ i.bitwidth = 1 := by
+  obtain ⟨ctx, op, hin, hverified, hop, -, hres, -⟩ := h
+  obtain ⟨hn, -, -, -, ⟨i, hi, hw⟩, -⟩ := hverified.llvm_icmp hop
+  have hget := OperationPtr.getResultTypes!.getElem!_eq (ctx := ctx.raw) (op := op) (index := 0)
+    (by omega)
+  rw [hres] at hget
+  simp at hget
+  exact ⟨i, Subtype.ext (by rw [hget, hi]; rfl), hw⟩
+
+/-- The result of a verified `llvm.intr.ctlz` has the type of its operand. -/
+theorem IsFromVerifiedOp.llvm_intr__ctlz_operandType_eq_resultType
+    {operandType resultType : TypeAttr} {props : propertiesOf (OpCode.llvm .intr__ctlz)}
+    (h : IsFromVerifiedOp (.llvm .intr__ctlz) #[operandType] #[resultType] props) :
+    operandType = resultType := by
+  obtain ⟨ctx, op, hin, hverified, hop, hops, hres, -⟩ := h
+  exact (hverified.llvm_intr__ctlz hop).operandType_eq_resultType hops hres
+
+/-- The result of a verified `llvm.intr.cttz` has the type of its operand. -/
+theorem IsFromVerifiedOp.llvm_intr__cttz_operandType_eq_resultType
+    {operandType resultType : TypeAttr} {props : propertiesOf (OpCode.llvm .intr__cttz)}
+    (h : IsFromVerifiedOp (.llvm .intr__cttz) #[operandType] #[resultType] props) :
+    operandType = resultType := by
+  obtain ⟨ctx, op, hin, hverified, hop, hops, hres, -⟩ := h
+  exact (hverified.llvm_intr__cttz hop).operandType_eq_resultType hops hres
+
+/-- The result of a verified `llvm.intr.ctpop` has the type of its operand. -/
+theorem IsFromVerifiedOp.llvm_intr__ctpop_operandType_eq_resultType
+    {operandType resultType : TypeAttr} {props : propertiesOf (OpCode.llvm .intr__ctpop)}
+    (h : IsFromVerifiedOp (.llvm .intr__ctpop) #[operandType] #[resultType] props) :
+    operandType = resultType := by
+  obtain ⟨ctx, op, hin, hverified, hop, hops, hres, -⟩ := h
+  exact (hverified.llvm_intr__ctpop hop).operandType_eq_resultType hops hres
 
 end
 end Veir

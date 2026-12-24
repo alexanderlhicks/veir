@@ -14,10 +14,11 @@ public section
 Defines when one program is *refined by* another across two `WfIRContext`s (which lets us
 relate a program to a rewritten or lowered version of it). Refinement is defined at three levels:
 
-* `RuntimeValue.isRefinedBy` relates two runtime values: integers, bytes, and pointers refine via
-  their poison orderings; tensors refine when shapes match and elements refine pointwise.
-  Records refine when they have the same number of members and the members refine pointwise.
-  Other values must match exactly.
+* `RuntimeValue.isRefinedBy` relates two runtime values. Integers, bytes, pointers, and floats
+  refine via their poison orderings. Vectors refine when they have the same lane width and lane
+  count and the lanes refine pointwise. Tensors refine when shapes match and elements refine
+  pointwise. Records refine when they have the same number of members and the members refine
+  pointwise. Other values must match exactly.
 * `FunctionOp.isRefinedBy` relates two function-like operations: interpreting the source
   with any arguments and memory is refined by interpreting the target.
   `OperationPtr.isRefinedByAsFunction` states the same for operation pointers.
@@ -45,6 +46,10 @@ def RuntimeValue.isRefinedBy (source target : RuntimeValue) : Prop :=
   | .reg s, .reg t => s = t
   | .felt fieldType s, .felt fieldType' t => fieldType = fieldType' ∧ s = t
   | .float ty s, .float ty' t => ∃ h : ty = ty', s ⊒ h ▸ t
+  | .vec bw s, .vec bw' t =>
+      ∃ h : bw = bw', s.size = t.size ∧
+        ∀ (i : Nat) (hs : i < s.size) (ht : i < t.size), (s[i]).cast h ⊒ t[i]
+  | .ioAddr s, .ioAddr t => s = t
   | .tensor sShape s, .tensor tShape t =>
     sShape = tShape ∧ s.size = t.size ∧ ∀ i : Fin s.size, isRefinedBy s[i] t[i.val]!
   | .record s, .record t => s.size = t.size ∧ ∀ i : Fin s.size, isRefinedBy s[i] t[i.val]!

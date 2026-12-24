@@ -316,24 +316,30 @@ example (t : IntegerType) (i : Nat) : (TypeAttr.of IntegerType t).memberType? i 
   simp
 
 example (byte : LLVM.ByteType) (float : FloatType) (modArith : ModArithType) (index : IndexType)
-    (register : RegisterType) (pointer : LLVM.PointerType) (felt : FeltType) (i : Nat) :
+    (register : RegisterType) (pointer : LLVM.PointerType) (vector : VectorType)
+    (ioAddress : Io.AddressType) (felt : FeltType) (i : Nat) :
     (TypeAttr.of LLVM.ByteType byte).memberType? i = none ∧
       (TypeAttr.of FloatType float).memberType? i = none ∧
       (TypeAttr.of ModArithType modArith).memberType? i = none ∧
       (TypeAttr.of IndexType index).memberType? i = none ∧
       (TypeAttr.of RegisterType register).memberType? i = none ∧
       (TypeAttr.of LLVM.PointerType pointer).memberType? i = none ∧
+      (TypeAttr.of VectorType vector).memberType? i = none ∧
+      (TypeAttr.of Io.AddressType ioAddress).memberType? i = none ∧
       (TypeAttr.of FeltType felt).memberType? i = none := by
   simp
 
 example (byte : LLVM.ByteType) (float : FloatType) (modArith : ModArithType) (index : IndexType)
-    (register : RegisterType) (pointer : LLVM.PointerType) (felt : FeltType) (i : Nat) :
+    (register : RegisterType) (pointer : LLVM.PointerType) (vector : VectorType)
+    (ioAddress : Io.AddressType) (felt : FeltType) (i : Nat) :
     (TypeAttr.of LLVM.ByteType byte).memberType? i = none ∧
       (TypeAttr.of FloatType float).memberType? i = none ∧
       (TypeAttr.of ModArithType modArith).memberType? i = none ∧
       (TypeAttr.of IndexType index).memberType? i = none ∧
       (TypeAttr.of RegisterType register).memberType? i = none ∧
       (TypeAttr.of LLVM.PointerType pointer).memberType? i = none ∧
+      (TypeAttr.of VectorType vector).memberType? i = none ∧
+      (TypeAttr.of Io.AddressType ioAddress).memberType? i = none ∧
       (TypeAttr.of FeltType felt).memberType? i = none := by
   grind
 

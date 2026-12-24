@@ -24,6 +24,12 @@ inductive RuntimeValue where
 /-- A canonical natural-number representative in the field identified by `fieldType`. -/
 | felt (fieldType : FeltType) (value : Nat)
 /--
+  A vector of integers of width `bitwidth`, one per lane, each of which is
+  poison independently of the others.
+-/
+| vec (bitwidth : Nat) (lanes : Array (Data.LLVM.Int bitwidth))
+| ioAddr (id : Nat)
+/--
   A ranked tensor: static shape together with elements flattened in row-major
   order. Well-formed values satisfy `elems.size = ty.numElements` for the matching `TensorType` `ty`.
   The IR type still carries shape for typing; the value stores it so later
@@ -41,8 +47,9 @@ def RuntimeValue.decEq (a b : RuntimeValue) : Decidable (a = b) := by
   cases a <;> cases b
   all_goals simp only [reduceCtorEq, RuntimeValue.int.injEq, RuntimeValue.byte.injEq,
     RuntimeValue.float.injEq, RuntimeValue.addr.injEq, RuntimeValue.reg.injEq,
-    RuntimeValue.felt.injEq, RuntimeValue.tensor.injEq, RuntimeValue.record.injEq]
-  case int.int w x w' y | byte.byte w x w' y | float.float w x w' y =>
+    RuntimeValue.felt.injEq, RuntimeValue.vec.injEq, RuntimeValue.ioAddr.injEq,
+    RuntimeValue.tensor.injEq, RuntimeValue.record.injEq]
+  case int.int w x w' y | byte.byte w x w' y | float.float w x w' y | vec.vec w x w' y =>
     by_cases h : w = w'
     · subst w'; simp only [true_and, heq_eq_eq]; infer_instance
     · exact isFalse (by simp [h])
@@ -66,6 +73,8 @@ def RuntimeValue.toString : RuntimeValue → String
   | .addr val => ToString.toString val
   | .reg val => ToString.toString val
   | .felt fieldType val => s!"{val} : {fieldType}"
+  | .vec _ lanes => "<" ++ ", ".intercalate (lanes.toList.map ToString.toString) ++ ">"
+  | .ioAddr id => s!"ioAddr({id})"
   | .tensor shape elems =>
     let shapeStr := "x".intercalate (shape.toList.map Nat.repr)
     let elemsStr := ",".intercalate (elems.map RuntimeValue.toString).toList
@@ -79,15 +88,40 @@ instance : ToString RuntimeValue where
 
 /--
   Whether a runtime value is wholly poison. A `byte` is wholly poison when
-  every one of its bits is, matching the value that `getPoisonForType`
-  constructs.
+  every one of its bits is, and a vector when every one of its lanes is,
+  matching the value that `getPoisonForType` constructs.
 -/
 def RuntimeValue.isPoison : RuntimeValue → Bool
   | .int _ .poison => true
   | .byte width value => value.poison == BitVec.allOnes width
   | .float _ .poison => true
   | .addr .poison => true
+  | .vec _ lanes => lanes.all (· matches .poison)
   | _ => false
+
+/--
+  The number of lanes of a vector.
+  Currently, this is only defined for one-dimensional vectors of integers:
+  for scalable vectors it corresponds to `vscale` multiplied by the vector's length,
+  otherwise it corresponds to the length itself.
+-/
+def RuntimeValue.vectorLanes? (type : VectorType) (vscale : Nat) : Option (Nat × Nat) :=
+  match type.elementType, type.shape with
+  | .integerType intTy, #[n] =>
+    some (intTy.bitwidth, if type.isScalable then vscale * n else n)
+  | _, _ => none
+
+/--
+  Whether a vector of `lanes` integers of width `bitwidth` is a value of the
+  vector type `type`. A scalable vector holds a positive multiple of its length,
+  as `vscale` is not known here.
+-/
+def RuntimeValue.vecConforms (bitwidth lanes : Nat) (type : VectorType) : Bool :=
+  match type.elementType, type.shape with
+  | .integerType intTy, #[n] =>
+    intTy.bitwidth == bitwidth &&
+      if type.isScalable then n != 0 && lanes != 0 && lanes % n == 0 else lanes == n
+  | _, _ => false
 
 /--
   The wholly-poisoned `RuntimeValue` of type `ty`, for the types that have one.
@@ -99,6 +133,11 @@ def RuntimeValue.getPoisonForType (ty : TypeAttr) : Option RuntimeValue :=
   | .byteType byteTy => some (.byte byteTy.bitwidth Data.LLVM.Byte.allPoison)
   | .floatType floatTy => some (.float floatTy .poison)
   | .llvmPointerType _ => some (.addr .poison)
+  | .vectorType vecTy =>
+    /- The lane count of a scalable vector depends on `vscale`, unknown here. -/
+    if vecTy.isScalable then none else do
+    let (bitwidth, lanes) ← RuntimeValue.vectorLanes? vecTy 1
+    some (.vec bitwidth (Array.replicate lanes .poison))
   | _ => none
 
 /--

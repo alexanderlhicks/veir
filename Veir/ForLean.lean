@@ -1,9 +1,12 @@
 module
 
+import all Std.Data.ByteSlice
+import all Init.Data.ByteArray.Extra
+import Std.Tactic.BVDecide
+
 public import Std.Data.ExtHashSet
 public import Veir.Meta.Tactic.BVNormalizeSimp
 import all Init.Data.Array.Basic -- unfold [Array.popWhile] in Array.getElem?_popWhile_of_false
-import all Init.Data.Array.OfFn -- unfold Array.ofFnM in Array.ofFnM_eq_mapM_finRange
 public section
 
 /--
@@ -96,14 +99,10 @@ theorem extend_size (ba : ByteArray) (n : Nat) (val : UInt8) :
   case succ n h =>
     grind [Nat.fold_succ, size_push, extend]
 
-@[simp]
-def replicate (n : Nat) (v : UInt8) : ByteArray :=
-  (ByteArray.emptyWithCapacity n).extend n v
-
 @[simp, grind =]
 theorem replicate_size (n : Nat) (v : UInt8) :
     (ByteArray.replicate n v).size = n := by
-  simp
+  simp [ByteArray.replicate, ByteArray.size]
 
 @[inline]
 def getD (ba : ByteArray) (i : Nat) (default : UInt8) : UInt8 :=
@@ -114,6 +113,101 @@ def getD (ba : ByteArray) (i : Nat) (default : UInt8) : UInt8 :=
     a read of a known size has a literal width, which `bv_decide` requires. -/
 def toBitVecLE (ba : ByteArray) (w : Nat) : BitVec w :=
   ba.toByteSlice.foldr (fun b acc => acc <<< 8 ||| b.toBitVec.setWidth w) 0
+
+/-- The slice fold of a whole byte array stops at its end. -/
+private theorem foldrM_loop_end {β : Type} (f : UInt8 → β → β) (ba : ByteArray) (i : Nat) (acc : β)
+    (hi : ¬ i < ba.size) :
+    ByteSlice.foldrM.loop (m := Id) (fun a b => pure (f a b)) ba.toByteSlice i acc = pure acc := by
+  rw [ByteSlice.foldrM.loop]
+  simp [ByteArray.toByteSlice, ByteSlice.size, ByteSlice.stop, ByteSlice.start, hi]
+
+/-- One step of the slice fold of a whole byte array. -/
+private theorem foldrM_loop_succ {β : Type} (f : UInt8 → β → β) (ba : ByteArray) (i : Nat) (acc : β)
+    (hi : i < ba.size) :
+    ByteSlice.foldrM.loop (m := Id) (fun a b => pure (f a b)) ba.toByteSlice i acc =
+      ByteSlice.foldrM.loop (m := Id) (fun a b => pure (f a b)) ba.toByteSlice (i + 1)
+        (f (ba[ba.size - 1 - i]'(by omega)) acc) := by
+  rw [ByteSlice.foldrM.loop]
+  simp [ByteArray.toByteSlice, ByteSlice.size, ByteSlice.stop, ByteSlice.start, hi,
+    ByteSlice.instGetElemNatUInt8LtSize, ByteSlice.get, ByteSlice.byteArray]
+
+/-- The slice fold of a whole byte array, from index `i` on, as the fold of a list. -/
+private theorem foldrM_loop_toByteSlice {β : Type} (f : UInt8 → β → β) (ba : ByteArray) :
+    ∀ (k i : Nat) (acc : β), ba.size - i = k →
+    ByteSlice.foldrM.loop (m := Id) (fun a b => pure (f a b)) ba.toByteSlice i acc =
+      (ba.data.toList.take k).foldr f acc := by
+  intro k
+  induction k with
+  | zero =>
+    intro i acc hk
+    simp [foldrM_loop_end f ba i acc (by omega)]
+    rfl
+  | succ k ih =>
+    intro i acc hk
+    have hlt : k < ba.data.toList.length := by simp; omega
+    rw [foldrM_loop_succ f ba i acc (by omega), ih (i + 1) _ (by omega),
+      List.take_add_one, List.getElem?_eq_getElem hlt, List.foldr_append, Array.getElem_toList,
+      ByteArray.getElem_eq_getElem_data]
+    congr
+    omega
+
+/-- `toBitVecLE` is a fold over the bytes, from the most significant one. -/
+theorem toBitVecLE_eq_foldr (ba : ByteArray) (w : Nat) :
+    ba.toBitVecLE w =
+      ba.data.toList.foldr (fun (b : UInt8) (acc : BitVec w) => acc <<< 8 ||| b.toBitVec.setWidth w)
+        (0 : BitVec w) := by
+  rw [ByteArray.toBitVecLE, ByteSlice.foldr, ByteSlice.foldrM, foldrM_loop_toByteSlice _ ba ba.size 0 0 (by omega)]
+  simp [List.take_of_length_le]
+  rfl
+
+/-- The little-endian value of two bytes is zero iff both are. -/
+theorem foldr_eq_zero_iff_2 (g : Fin 2 → UInt8) :
+    (List.ofFn g).foldr (fun (b : UInt8) (acc : BitVec 16) => acc <<< 8 ||| b.toBitVec.setWidth 16) 0
+        = 0 ↔
+      (List.ofFn g).any (· != 0) = false := by
+  simp only [List.ofFn_succ, List.ofFn_zero, List.foldr_cons, List.foldr_nil, List.any_cons,
+    List.any_nil, Bool.or_false, Bool.or_eq_false_iff, bne_eq_false_iff_eq, ← UInt8.toBitVec_inj]
+  simp only [Fin.succ_zero_eq_one, UInt8.toBitVec_ofNat]
+  bv_decide
+
+/-- The little-endian value of four bytes is zero iff all are. -/
+theorem foldr_eq_zero_iff_4 (g : Fin 4 → UInt8) :
+    (List.ofFn g).foldr (fun (b : UInt8) (acc : BitVec 32) => acc <<< 8 ||| b.toBitVec.setWidth 32) 0
+        = 0 ↔
+      (List.ofFn g).any (· != 0) = false := by
+  simp only [List.ofFn_succ, List.ofFn_zero, List.foldr_cons, List.foldr_nil, List.any_cons,
+    List.any_nil, Bool.or_false, Bool.or_eq_false_iff, bne_eq_false_iff_eq, ← UInt8.toBitVec_inj]
+  simp only [UInt8.toBitVec_ofNat]
+  bv_decide
+
+/-- The little-endian value of eight bytes is zero iff all are. -/
+theorem foldr_eq_zero_iff_8 (g : Fin 8 → UInt8) :
+    (List.ofFn g).foldr (fun (b : UInt8) (acc : BitVec 64) => acc <<< 8 ||| b.toBitVec.setWidth 64) 0
+        = 0 ↔
+      (List.ofFn g).any (· != 0) = false := by
+  simp only [List.ofFn_succ, List.ofFn_zero, List.foldr_cons, List.foldr_nil, List.any_cons,
+    List.any_nil, Bool.or_false, Bool.or_eq_false_iff, bne_eq_false_iff_eq, ← UInt8.toBitVec_inj]
+  simp only [UInt8.toBitVec_ofNat]
+  bv_decide
+
+/-- `toUInt64LE!` reads the same little-endian value as `toBitVecLE`. -/
+theorem toUInt64LE_eq_foldr (g : Fin 8 → UInt8) :
+    BitVec.ofNat 64 (ByteArray.mk (Array.ofFn g)).toUInt64LE!.toNat =
+      (List.ofFn g).foldr (fun (b : UInt8) (acc : BitVec 64) => acc <<< 8 ||| b.toBitVec.setWidth 64)
+        0 := by
+  have hs : (ByteArray.mk (Array.ofFn g)).size = 8 := by simp only [ByteArray.size, Array.size_ofFn]
+  simp only [ByteArray.toUInt64LE!, ByteArray.get!, hs, beq_self_eq_true, ite_true, List.ofFn_succ,
+    List.ofFn_zero, List.foldr_cons, List.foldr_nil]
+  simp only [getElem!_pos, Array.size_ofFn, Array.getElem_ofFn, Nat.reduceLT, Fin.reduceSucc,
+    Fin.isValue, Fin.zero_eta,
+    show (⟨1, by decide⟩ : Fin 8) = 1 from rfl, show (⟨2, by decide⟩ : Fin 8) = 2 from rfl,
+    show (⟨3, by decide⟩ : Fin 8) = 3 from rfl,
+    show (⟨4, by decide⟩ : Fin 8) = 4 from rfl, show (⟨5, by decide⟩ : Fin 8) = 5 from rfl,
+    show (⟨6, by decide⟩ : Fin 8) = 6 from rfl, show (⟨7, by decide⟩ : Fin 8) = 7 from rfl]
+  rw [← UInt64.toNat_toBitVec, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+  simp only [UInt64.toBitVec_or, UInt64.toBitVec_shiftLeft, UInt8.toBitVec_toUInt64,
+    UInt64.toBitVec_ofNat]
+  bv_decide
 
 end ByteArray
 
@@ -244,40 +338,6 @@ theorem Array.exists_mapM_option_eq_some_iff {f : α → Option β} {l : Array �
   · intro h
     apply Array.mapM_option_isSome
     grind
-
-theorem Array.ofFnM_eq_mapM_finRange [Monad m] [LawfulMonad m] (f : Fin n → m α) :
-    Array.ofFnM f = (Array.finRange n).mapM f := by
-  simp [Array.ofFnM, Array.mapM_eq_mapM_toList, Fin.foldlM_eq_foldlM_finRange,
-    Array.finRange, List.finRange]
-
-/-- An optional array construction succeeds exactly when its size and elements match. -/
-theorem Array.ofFnM_option_eq_some_iff [Inhabited α] {f : Fin n → Option α} {xs : Array α} :
-    Array.ofFnM f = some xs ↔
-      n = xs.size ∧ ∀ i : Fin n, f i = some xs[i.val]! := by
-  cases n with
-  | zero => simp [Array.ofFnM_zero, eq_comm]
-  | succ k =>
-      rw [Array.ofFnM_eq_mapM_finRange]
-      constructor
-      · intro h
-        have hs : k + 1 = xs.size := by simpa using Array.size_eq_of_mapM_eq_some h
-        refine ⟨hs, fun i => ?_⟩
-        simpa [getElem!_pos, ← hs] using Array.mapM_option_eq_some_implies h i.val (by omega)
-      · rintro ⟨hs, h⟩
-        apply (Array.mapM_eq_some_iff_of_size_eq (by simpa using hs)).2
-        intro i hi
-        have hi' : i < k + 1 := by simpa using hi
-        simpa [getElem!_pos, hi'] using h ⟨i, hi'⟩
-
-/-- An optional array construction succeeds exactly when every element computation succeeds. -/
-theorem Array.exists_ofFnM_option_eq_some_iff {f : Fin n → Option α} :
-    (∃ xs, Array.ofFnM f = some xs) ↔ ∀ i, ∃ x, f i = some x := by
-  rw [Array.ofFnM_eq_mapM_finRange, Array.exists_mapM_option_eq_some_iff]
-  constructor
-  · intro h i
-    simpa using h i.val (by simp)
-  · intro h i hi
-    simpa using h ⟨i, by simpa using hi⟩
 
 namespace ForLean.List
 
@@ -1412,10 +1472,3 @@ theorem toByteArrayLE_extract_eq_iff {a b : BitVec 64} :
     all_goals simp [← UInt8.toBitVec_inj, ← BitVec.toNat_inj, Nat.shiftRight_eq_div_pow] <;> omega
 
 end BitVec
-
-namespace Rat
-
-/-- `2` raised to a (possibly negative) integer power as a `Rat`. -/
-def twoPow (k : Int) : Rat := 2 ^ k
-
-end Rat
