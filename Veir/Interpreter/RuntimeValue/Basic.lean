@@ -78,28 +78,22 @@ instance : ToString RuntimeValue where
   toString := RuntimeValue.toString
 
 /--
-  Whether a runtime value is wholly poison. A `byte` is wholly poison when
-  every one of its bits is, matching the value that `getPoisonForType`
-  constructs.
+  Whether a runtime value is wholly poison. An integer, a float and a pointer are wholly poison
+  when they are poison. A `byte` is wholly poison when every one of its bits is. A tensor is wholly
+  poison when every element is, and a record when every member is. So a tensor without elements
+  and a record without members are wholly poison. The result is `false` for every other value,
+  which includes every register and every field element. The value that `getPoisonForType`
+  gives for a type is wholly poison.
 -/
 def RuntimeValue.isPoison : RuntimeValue → Bool
   | .int _ .poison => true
   | .byte width value => value.poison == BitVec.allOnes width
   | .float _ .poison => true
   | .addr .poison => true
+  | .tensor _ elems => elems.all isPoison
+  | .record members => members.all isPoison
   | _ => false
-
-/--
-  The wholly-poisoned `RuntimeValue` of type `ty`, for the types that have one.
-  Used to materialize a result for an operation whose evaluation triggers UB.
--/
-def RuntimeValue.getPoisonForType (ty : TypeAttr) : Option RuntimeValue :=
-  match ty.val with
-  | .integerType intTy => some (.int intTy.bitwidth .poison)
-  | .byteType byteTy => some (.byte byteTy.bitwidth Data.LLVM.Byte.allPoison)
-  | .floatType floatTy => some (.float floatTy .poison)
-  | .llvmPointerType _ => some (.addr .poison)
-  | _ => none
+termination_by v => v
 
 /--
   A tensor filled with `elemPoison`, sized for `ty`.
@@ -108,6 +102,46 @@ def RuntimeValue.getPoisonForType (ty : TypeAttr) : Option RuntimeValue :=
 @[expose]
 def RuntimeValue.emptyTensor (ty : TensorType) (elemPoison : RuntimeValue) : RuntimeValue :=
   .tensor ty.shape (Array.replicate ty.numElements elemPoison)
+
+/--
+  The poison value of the type `ty`, which is wholly poison.
+  - An integer, float or LLVM pointer type gives its poison value, and a byte type the byte whose
+    every bit is poison.
+  - An LLVM struct type gives the record of the poison values of its member types, in body order.
+  - A type with a tensor layout (`Attribute.tensorLayout?`) gives `emptyTensor layout p`, where `p`
+    is the poison value of the element type.
+
+  The result is `none` if an entry of the struct body or the element attribute of the layout is not
+  a type or has no poison value. It is also `none` for every other type, which includes vector,
+  index, `mod_arith`, felt and register types.
+-/
+def RuntimeValue.getPoisonForType (ty : TypeAttr) : Option RuntimeValue :=
+  match _ : ty.val with
+  | .integerType intTy => some (.int intTy.bitwidth .poison)
+  | .byteType byteTy => some (.byte byteTy.bitwidth Data.LLVM.Byte.allPoison)
+  | .floatType floatTy => some (.float floatTy .poison)
+  | .llvmPointerType _ => some (.addr .poison)
+  | .llvmStructType structType =>
+    (structType.body.mapM fun (member : Attribute) =>
+      if h : member.isType then getPoisonForType ⟨member, h⟩ else none).map .record
+  | type =>
+    match _ : type.tensorLayout? with
+    | some layout =>
+      if h : layout.elementType.isType then
+        (getPoisonForType ⟨layout.elementType, h⟩).map (emptyTensor layout)
+      else none
+    | none => none
+termination_by sizeOf ty.val
+decreasing_by
+  · rw [‹ty.val = _›, Attribute.llvmStructType.sizeOf_spec]
+    have := LLVM.StructType.sizeOf_elems_body ‹_ ∈ structType.body›
+    omega
+  · rw [‹ty.val = type›]
+    -- Without the `clear`, dependent elimination fails at `cases layoutType`. The cases name no
+    -- layout constructor, so the proof covers every type with a tensor layout.
+    clear ‹ty.val = type›
+    cases type <;> simp only [Attribute.tensorLayout?, reduceCtorEq, Option.some.injEq] at * <;>
+      subst_vars <;> rename_i layoutType <;> cases layoutType <;> grind
 
 /--
   How the control flow should proceed after interpreting a terminator.

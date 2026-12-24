@@ -551,7 +551,10 @@ def Llvm.propagatesPoison : Llvm → Bool
   | .fadd | .fsub | .fmul | .fdiv | .frem
   | .fneg | .fcmp | .sitofp | .uitofp | .fptosi | .fptoui | .fpext
   | .intr__fmuladd | .intr__fabs => true
-  -- Aggregate poison cannot yet be represented by `RuntimeValue`.
+  -- A poison operand makes the whole `{result, overflow}` struct of these intrinsics poison. But a
+  -- fold to `llvm.mlir.poison` of the struct leaves the `llvm.extractvalue`s that read it, which
+  -- VeIR neither folds nor interprets and `llvm-to-gmir` does not lower. `llvm-to-gmir` lowers an
+  -- intrinsic on integers when every use of its result is an `llvm.extractvalue`.
   | .intr__sadd__with__overflow | .intr__uadd__with__overflow
   | .intr__ssub__with__overflow | .intr__usub__with__overflow
   | .intr__smul__with__overflow | .intr__umul__with__overflow
@@ -1500,6 +1503,10 @@ def Llvm.materializeConstant {OpInfo : Type} [HasOpInfo OpInfo] [HasDialect OpIn
     else none
   | .float type .poison, .floatType floatType =>
     if type = floatType then some (.of Llvm.mlir__poison ()) else none
+  -- `llvm.mlir.poison` at a struct or array type gives the poison value of the type.
+  | _, .llvmStructType _ | _, .llvmArrayType _ =>
+    if RuntimeValue.getPoisonForType type = some value then some (.of Llvm.mlir__poison ())
+    else none
   | _, _ => none
 
 /-- `llvm.bitcast` of `val` to `type`, which reinterprets its bits. -/
@@ -1566,12 +1573,8 @@ def Llvm.interpretOp' (opType : Veir.Llvm) (properties : propertiesOf opType)
       none
   | .mlir__poison => do
     let some resType := resultTypes[0]? | none
-    match resType.val with
-    | .integerType bw => return (#[.int bw.bitwidth (LLVM.Int.mlir_poison bw.bitwidth)], mem, none)
-    | .llvmPointerType _ => return (#[.addr .poison], mem, none)
-    | .byteType bw => return (#[.byte bw.bitwidth LLVM.Byte.allPoison], mem, none)
-    | .floatType ty => return (#[.float ty .poison], mem, none)
-    | _ => none
+    let some value := RuntimeValue.getPoisonForType resType | none
+    return (#[value], mem, none)
   | .mlir__zero => do
     let some resType := resultTypes[0]? | none
     match resType.val with

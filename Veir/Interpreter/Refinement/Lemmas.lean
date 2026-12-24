@@ -4,6 +4,7 @@ public import Veir.Interpreter.Refinement.Basic
 
 import all Veir.Interpreter.Refinement.Basic
 import all Veir.Interpreter.RuntimeValue.Member
+import Veir.Data.LLVM.Byte.Lemmas
 import Veir.Data.LLVM.Ptr.Lemmas
 
 public section
@@ -745,3 +746,52 @@ theorem RuntimeValue.setMemberAtPath?_mono {v v' x x' w : RuntimeValue} {path : 
     obtain ⟨inner', hinner', hinnerRefines⟩ := ih hrefines hinner
     obtain ⟨w', hw', hwRefines⟩ := setMember?_mono hv hinnerRefines hw
     exact ⟨w', by simp [hmember', hinner', hw'], hwRefines⟩
+
+/-! ## Poison values
+
+A wholly poison value is the least defined value of each type that it conforms to. In particular,
+the poison value of a type is refined by every value of the type. -/
+
+/--
+  A wholly poison value is refined by every value that conforms to a type to which it conforms.
+-/
+theorem RuntimeValue.isRefinedBy_of_isPoison_of_conforms {p v : RuntimeValue} {ty : TypeAttr}
+    (hp : p.isPoison) (hpty : p.Conforms ty) (hv : v.Conforms ty) : p ⊒ v := by
+  cases p with
+  | tensor shape elems =>
+    obtain ⟨layout, hlayout, rfl, hsize, _, helems⟩ := Conforms.tensor.mp hpty
+    obtain ⟨velems, rfl⟩ := Conforms.exists_eq_tensor_of_tensorLayout?_eq_some hv hlayout
+    obtain ⟨layout', hlayout', -, hvsize, _, hvelems⟩ := Conforms.tensor.mp hv
+    obtain rfl : layout' = layout := by simp_all
+    simp only [isPoison_tensor, Array.all_eq_true] at hp
+    refine isRefinedBy_tensor_iff.mpr ⟨rfl, by omega, fun i hi => ?_⟩
+    have hj : i < velems.size := by omega
+    simpa [getElem!_pos, hi, hj] using
+      isRefinedBy_of_isPoison_of_conforms (hp i hi) (helems ⟨i, hi⟩) (hvelems ⟨i, hj⟩)
+  | record members =>
+    obtain ⟨structType, rfl, hsize, hmembers⟩ := Conforms.record.mp hpty
+    obtain ⟨vmembers, rfl, hvsize, hvmembers⟩ := Conforms.llvmStructType.mp hv
+    simp only [isPoison_record, Array.all_eq_true] at hp
+    refine isRefinedBy_record_iff.mpr ⟨by omega, fun i hi => ?_⟩
+    have hj : i < vmembers.size := by omega
+    obtain ⟨_, hm⟩ := hmembers ⟨i, hi⟩
+    obtain ⟨_, hvm⟩ := hvmembers ⟨i, hj⟩
+    simpa [getElem!_pos, hi, hj] using isRefinedBy_of_isPoison_of_conforms (hp i hi) hm hvm
+  | int w x => cases x <;> cases v <;> grind [Conforms]
+  | byte w x =>
+    cases v
+    case byte w' y =>
+      obtain rfl : w = w' := by grind [Conforms]
+      simp only [isPoison_byte, beq_iff_eq] at hp
+      simpa using LLVM.Byte.isRefinedBy_of_getLsbD (b := x) (b' := y) fun m hm => by simp [hp, hm]
+    all_goals grind [Conforms]
+  | float t x => cases x <;> cases v <;> grind [Conforms]
+  | addr x => cases x <;> cases v <;> grind [Conforms, LLVM.Ptr.isRefinedBy]
+  | reg | felt => simp at hp
+termination_by p
+
+/-- The poison value of a type is refined by every value of the type. -/
+theorem RuntimeValue.isRefinedBy_of_getPoisonForType_eq_some_of_conforms {p v : RuntimeValue}
+    {ty : TypeAttr} (hp : getPoisonForType ty = some p) (hv : v.Conforms ty) : p ⊒ v :=
+  isRefinedBy_of_isPoison_of_conforms (isPoison_of_getPoisonForType_eq_some hp)
+    (conforms_of_getPoisonForType_eq_some hp) hv
