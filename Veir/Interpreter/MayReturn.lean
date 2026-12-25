@@ -57,7 +57,7 @@ inductive CTree.MayReturnWith {EIn CIn R : Type} {E : EIn → Type} {C : CIn →
   /-- The tree `ret r` returns `r`. -/
   | ret (r : R) : MayReturnWith answers (CTree.ret r) r
   /-- A choice returns what one of its branches returns. -/
-  | tau (c : C1In ⊕ CIn) k : ∀ x {r : R}, MayReturnWith answers (k x) r →
+  | tau (c : C01In ⊕ CIn) k : ∀ x {r : R}, MayReturnWith answers (k x) r →
       MayReturnWith answers (CTree.tauG c k) r
   /-- A visible effect returns what its continuation returns on one of the permitted answers. -/
   | vis (e : EIn) (k : E e → CTree E C R) (x : E e) {r : R} :
@@ -85,7 +85,7 @@ theorem pure_iff (v r : R) : MayReturnWith answers (pure v : CTree E C R) r ↔ 
     exact .ret _
 
 @[simp, grind =]
-theorem tauG_iff (c : C1In ⊕ CIn) (k : (C1 ⊕ₑ C) c → CTree E C R) (r : R) :
+theorem tauG_iff (c : C01In ⊕ CIn) (k : (C01 ⊕ₑ C) c → CTree E C R) (r : R) :
     MayReturnWith answers (CTree.tauG c k) r ↔ ∃ x, MayReturnWith answers (k x) r := by
   constructor
   · intro h
@@ -103,7 +103,7 @@ theorem tau_iff (c : CIn) (k : C c → CTree E C R) (r : R) :
 theorem tau1_iff (t : CTree E C R) (r : R) :
     MayReturnWith answers (CTree.tau1 t) r ↔ MayReturnWith answers t r := by
   simp only [CTree.tau1_def, tauG_iff]
-  simp [C1]
+  simp [C01]
 
 @[simp, grind =]
 theorem vis_iff (e : EIn) (k : E e → CTree E C R) (r : R) :
