@@ -5,6 +5,7 @@ public import Veir.Data.LLVM.Int.Bitblast
 public import Veir.Data.LLVM.Byte.Basic
 public import Veir.Data.RISCV.Reg.Basic
 
+import Veir.Data.LLVM.Int.Lemmas
 import all Veir.Data.LLVM.Int.Bitblast
 import all Veir.Data.LLVM.Byte.Basic
 meta import Veir.Meta.Tactic.BVDecide
@@ -145,3 +146,38 @@ theorem LLVM.Byte.toFrozenInt_fromInt {w : Nat} (h : 0 < w) (x : Veir.Data.LLVM.
     LLVM.Byte.toFrozenInt (Veir.Data.LLVM.Byte.fromInt x) = x := by
   cases x <;> simp [LLVM.Byte.toFrozenInt, Veir.Data.LLVM.Byte.fromInt,
     Veir.Data.LLVM.Int.isPoison] <;> grind
+
+namespace Veir.Data.LLVM.Int
+
+/--
+  Cast an integer of any width to an element of the prime field of order `prime`, given by its
+  canonical representative. The representative is the unsigned value of the integer. The cast is
+  undefined (`none`) on poison and on an unsigned value that is not below `prime`.
+-/
+def toFelt? {w : Nat} (i : Int w) (prime : Nat) : Option Nat :=
+  i.toNat?.filter (· < prime)
+
+/-- A cast of poison to a field element is undefined. -/
+@[simp, grind =]
+theorem toFelt?_poison {w prime : Nat} : (poison : Int w).toFelt? prime = none := by
+  simp [toFelt?, toNat?]
+
+/--
+  A cast of an integer to a field element is its unsigned value if that value is below `prime`,
+  and is undefined otherwise.
+-/
+@[simp, grind =]
+theorem toFelt?_val {w prime : Nat} {x : BitVec w} :
+    (val x).toFelt? prime = if x.toNat < prime then some x.toNat else none := by
+  simp [toFelt?, toNat?, Option.filter]
+
+/--
+  The integer constant of width `w` of a value below `prime` and below `2 ^ w` casts to the field
+  element with that representative.
+-/
+@[simp, grind =]
+theorem toFelt?_constant_of_lt {w prime value : Nat} (hvalue : value < prime)
+    (hw : value < 2 ^ w) : (constant w value).toFelt? prime = some value := by
+  simp [toFelt?, toNat?_constant_of_lt hw, hvalue]
+
+end Veir.Data.LLVM.Int

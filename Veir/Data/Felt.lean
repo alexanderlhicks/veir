@@ -25,6 +25,23 @@ def prime? (type : FeltType) : Option Nat :=
     else if name = "koalabear".toUTF8 then some 2130706433
     else none
 
+/-- The prime of a named field if it is below `2 ^ 64`. The named fields with such a prime are
+    BabyBear, KoalaBear, Mersenne31 and Goldilocks. -/
+def smallPrime? (type : FeltType) : Option Nat :=
+  (prime? type).filter (· < 2 ^ 64)
+
+/-! ## `smallPrime?` on the unnamed and the small fields -/
+
+@[simp, grind =] theorem smallPrime?_mk_none : smallPrime? ⟨none⟩ = none := by decide
+@[simp, grind =] theorem smallPrime?_babybear :
+    smallPrime? ⟨some b"babybear"⟩ = some 2013265921 := by decide
+@[simp, grind =] theorem smallPrime?_goldilocks :
+    smallPrime? ⟨some b"goldilocks"⟩ = some 18446744069414584321 := by decide
+@[simp, grind =] theorem smallPrime?_mersenne31 :
+    smallPrime? ⟨some b"mersenne31"⟩ = some 2147483647 := by decide
+@[simp, grind =] theorem smallPrime?_koalabear :
+    smallPrime? ⟨some b"koalabear"⟩ = some 2130706433 := by decide
+
 /-- Whether `value` is the canonical representative of an element of `type`.
     Unknown and unnamed fields remain uninterpreted. -/
 def IsCanonical (type : FeltType) (value : Nat) : Prop :=

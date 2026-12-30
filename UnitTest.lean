@@ -38,3 +38,4 @@ import UnitTest.DataLayout
 import UnitTest.RegisterStack
 import UnitTest.ResultsConform
 import UnitTest.BinaryField
+import UnitTest.Casting
