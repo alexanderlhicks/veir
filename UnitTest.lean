@@ -37,3 +37,4 @@ import UnitTest.MemoryLayout
 import UnitTest.DataLayout
 import UnitTest.RegisterStack
 import UnitTest.ResultsConform
+import UnitTest.BinaryField
