@@ -605,6 +605,49 @@ macro "#assert " e:term : command =>
 #assert expectErrorType "!mod_arith.int<17>" "Expected punctuation ':'" (some 17)
 #assert expectErrorType "!mod_arith.int<17 : x>" "integer or float type expected after ':' in numeric attribute" (some 20)
 
+/-! ## Binary-field type -/
+
+/-!
+The parser reads the modulus tail in decimal or hexadecimal, as a type and as an attribute. It
+accepts the largest tail below `2 ^ degree` at degrees 8 and 64, and the zero tail at degree 0.
+-/
+#assert expectSuccessType "!binary_field.elem<8, 0x1b>" (BinaryFieldType.mk 8 0x1b#8)
+#assert expectSuccessType "!binary_field.elem<64, 27>" (BinaryFieldType.mk 64 0x1b#64)
+#assert expectSuccessType "!binary_field.elem<8, 0xff>" (BinaryFieldType.mk 8 0xff#8)
+#assert expectSuccessType "!binary_field.elem<64, 0xffffffffffffffff>"
+  (BinaryFieldType.mk 64 0xffffffffffffffff#64)
+#assert expectSuccessAttr "!binary_field.elem<1, 0>" (BinaryFieldType.mk 1 0#1)
+#assert expectSuccessType "!binary_field.elem<0, 0>" (BinaryFieldType.mk 0 0#0)
+
+/-!
+The parser rejects a modulus tail of `2 ^ degree` or more and reports the position of the tail. It
+rejects a missing, negative or Boolean degree, a missing comma, and a negative or Boolean tail, and
+reports the position of the token where it fails.
+-/
+#assert expectErrorType "!binary_field.elem<8, 0x100>"
+  "binary-field modulus tail must be below 2^8" (some 22)
+#assert expectErrorType "!binary_field.elem<64, 0x10000000000000000>"
+  "binary-field modulus tail must be below 2^64" (some 23)
+#assert expectErrorType "!binary_field.elem<0, 1>"
+  "binary-field modulus tail must be below 2^0" (some 22)
+#assert expectErrorType "!binary_field.elem<>" "binary-field degree expected" (some 19)
+#assert expectErrorType "!binary_field.elem<-8, 0>" "binary-field degree expected" (some 19)
+#assert expectErrorType "!binary_field.elem<true, 0>" "binary-field degree expected" (some 19)
+#assert expectErrorType "!binary_field.elem<8>" "Expected punctuation ','" (some 20)
+#assert expectErrorType "!binary_field.elem<8, -1>" "binary-field modulus tail expected" (some 22)
+#assert expectErrorType "!binary_field.elem<8, true>" "binary-field modulus tail expected" (some 22)
+
+/-! The printer writes the modulus tail in lower-case hexadecimal, a zero tail as `0x0`. -/
+#guard ToString.toString (BinaryFieldType.mk 64 0x1b#64) = "!binary_field.elem<64, 0x1b>"
+#guard ToString.toString (BinaryFieldType.mk 0 0#0) = "!binary_field.elem<0, 0x0>"
+
+/-! `repr` writes the modulus tail without the leading zeros of `BitVec.repr`, also at degree
+10^11. -/
+#guard reprStr (BinaryFieldType.mk 64 0x1b#64) = "{ degree := 64, modulusTail := 0x1b#64 }"
+#guard ((testType "!binary_field.elem<100000000000, 0x3>").toOption.bind
+    (·.cast? BinaryFieldType)).map reprStr =
+  some "{ degree := 100000000000, modulusTail := 0x3#100000000000 }"
+
 /-! ## ClangIR types -/
 
 #assert expectSuccessType "!cir.int<s, 32>" (CirIntType.mk true 32)
