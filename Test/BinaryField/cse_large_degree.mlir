@@ -1,8 +1,9 @@
 // RUN: veir-opt %s -p=cse | filecheck %s
 
-// Common-subexpression elimination (CSE) hashes result types. The hash of a binary-field type
-// reads its degree and the value of its modulus tail, so the two identical casts to a type of
-// degree 10^11 merge into one.
+// Common-subexpression elimination (CSE) hashes the result types of the operations it compares.
+// This test checks that CSE finishes on two identical casts to a type of degree 10^11 and merges
+// them into one. Core `BitVec.hash` panics at this degree, and the `Hashable` instance of the
+// binary-field type does not call it.
 "builtin.module"() ({
   %0 = "test.test"() : () -> i8
   %1 = "builtin.unrealized_conversion_cast"(%0) : (i8) -> !binary_field.elem<100000000000, 0x3>
