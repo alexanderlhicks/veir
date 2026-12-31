@@ -10,32 +10,25 @@ For `p ≠ 0`, Lean core gives `Fin p` instances of `Lean.Grind.CommRing` and `L
 and the power lemmas `Fin.pow_zero`, `Fin.pow_succ` and `Fin.val_pow`. This file tags core's
 equations `Fin.val_add`, `val_sub`, `val_mul` and `val_neg'` for `simp` and `grind`, and core's
 `simp` lemma `Fin.val_pow` for `grind`. It makes `Fin.is_lt` a `simp↓` lemma, so `simp` proves
-`a.val < n` before it rewrites `a.val`.
+`a.val < n` before it rewrites `a.val`. The file then proves the laws of `inv` and `div`.
 
 On `Fin.ofNat` and `ofInt` terms, `simp` combines a sum, difference, product or negation of casts of
-one kind into one cast. The exception is `-` on `Fin.ofNat` terms, which gives an `ofInt` term. A
-power moves out of a cast, so these lemmas never make `simp` form a `Nat` power such as
-`7 ^ (2 ^ 64 - 1)`. Core's `Fin.val_pow` still forms one from `(Fin.ofNat p 7 ^ (2 ^ 64 - 1)).val`.
-`simp` removes the inner `%` from `(x % p) ^ k % p` and `(i % p).toNat ^ k % p`. Before the power
-leaves the cast, `simp↓` lemmas take `(Fin.ofNat p (x ^ k)).val` to `x ^ k % p` and
-`(ofInt p (i ^ k)).val` to `(i ^ k % p).toNat`. So `simp [h]` does not rewrite such a cast inside
-`.val` by a hypothesis `h`. `grind` uses the power equations from left to right.
-The file then proves the laws of `inv` and `div`.
+one kind into one cast. The exception is `-` on `Fin.ofNat` terms, which gives an `ofInt` term.
+
+A power moves out of a cast, so the lemmas on casts never make `simp` form a `Nat` power such as
+`7 ^ (2 ^ 64 - 1)`. Before that, `simp↓` lemmas take `(Fin.ofNat p (x ^ k)).val` to `x ^ k % p`
+and `(ofInt p (i ^ k)).val` to `(i ^ k % p).toNat`. So `simp [h]` does not rewrite such a cast
+inside `.val` by a hypothesis `h`. `grind` uses the power equations from left to right.
+
+Core's `Fin.val_pow` forms a `Nat` power from the value of a power, also inside the value of a
+sum or another operation by the `simp` tags of this file. The kernel can then reject a `simp` proof
+for a large numeral exponent. With `b = Fin.ofNat p 7 ^ (2 ^ 64 - 1)` and `a : Fin p`, `simp` fails
+on `(b + a).val + 0 = (b + a).val`. Core's `simp` proves it but fails on `b.val + 0 = b.val`.
 -/
 
 public section
 
 /-! # Ring operations on `Fin`, with nothing specific to `PrimeField` -/
-
-@[simp]
-theorem Nat.mod_pow_mod (a b n : Nat) : (a % n) ^ b % n = a ^ b % n := (Nat.pow_mod a b n).symm
-
-open Lean.Grind in
-@[simp]
-theorem Int.toNat_emod_pow_mod {p : Nat} [NeZero p] (i : Int) (k : Nat) :
-    (i % p).toNat ^ k % p = (i ^ k % p).toNat := by
-  rw [← Fin.val_intCast, ← Fin.val_intCast, ← Fin.val_pow]
-  exact congrArg Fin.val (Ring.intCast_pow i k).symm
 
 namespace Fin
 

@@ -90,6 +90,9 @@ example : (Fin.ofNat p (x ^ k)).val = x ^ k % p ∧ (Fin.ofNat p (2 ^ k)).val = 
     (Fin.ofNat 7 (3 ^ k)).val = 3 ^ k % 7 := by simp
 example (h : x ^ k < p) : (Fin.ofNat p (x ^ k)).val = x ^ k := by simp [Nat.mod_eq_of_lt h]
 #guard_msgs in
+example : (Fin.ofNat p 7 ^ (2 ^ 64 - 1 : Nat)).val = (7 % p) ^ (2 ^ 64 - 1) % p ∧
+    (ofInt p 7 ^ (2 ^ 64 - 1 : Nat)).val = (7 % (p : Int)).toNat ^ (2 ^ 64 - 1) % p := by simp
+#guard_msgs in
 example (a b : Fin goldilocks) (ha : a = Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat))
     (hb : b = ofInt goldilocks 7 ^ (2 ^ 64 - 1 : Nat)) : a + 0 = a ∧ b + 0 = b := by simp [ha, hb]
 
