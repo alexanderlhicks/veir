@@ -894,13 +894,7 @@ def parseOptionalModArithType : AttrParserM (Option TypeAttr) := do
   the coefficient of `x^i`. The parser rejects an `f` of `2^n` or more.
 -/
 def parseOptionalBinaryFieldType : AttrParserM (Option TypeAttr) := do
-  let token ← peekToken
-  let .exclamationIdent := token.kind | return none
-  let input := (← getThe ParserState).input
-  let typeName := { token.slice with start := token.slice.start + 1 }.of input
-  if typeName ≠ "binary_field.elem".toByteArray then
-    return none
-  let _ ← consumeToken
+  if !(← parseOptionalTypeName "binary_field.elem" false) then return none
   parsePunctuation "<"
   let degree := (← parseInteger false false "binary-field degree expected").toNat
   parsePunctuation ","
