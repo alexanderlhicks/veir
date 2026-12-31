@@ -3,6 +3,7 @@ module
 public import Veir.Verifier
 import all Veir.Interpreter.VariableState
 import all Veir.Interpreter.Basic
+import all Veir.IR.Attribute
 public import Veir.Interpreter.Refinement.Basic
 public import Veir.Interpreter.Refinement.Lemmas
 import Veir.Dominance.Lemmas
@@ -283,6 +284,66 @@ theorem interpretOp'_opType_cast
     interpretOp' opType' props' resultTypes operands successors mem := by
   subst opType
   grind
+
+/-! ## Casts between `felt` and `mod_arith` -/
+
+section feltCasts
+
+open Veir.Data
+
+variable {fieldType : FeltType} {prime w value : Nat} {storage : IntegerType}
+  {memory : MemoryState} {blockOperands : Array BlockPtr}
+
+/- The simp set below evaluates the interpreter of the cast and reads its result type, which the
+statements keep in the form `TypeAttr.of`. -/
+attribute [local simp] interpretOp' Attribute.of_def
+attribute [-simp] Attribute.feltType_eq_of Attribute.modArithType_eq_of
+
+/--
+Let `prime < 2 ^ 64` be the order of a named field, and let `storage` be an integer type of any
+signedness whose width holds `prime`. A cast of a field element to the `mod_arith` type of
+modulus `prime` and storage type `storage` returns the integer constant of its representative.
+-/
+theorem interpretOp'_unrealized_conversion_cast_modArith_felt
+    (hfield : FeltSemantics.smallPrime? fieldType = some prime)
+    (hprime : prime < 2 ^ storage.bitwidth) :
+    interpretOp' (.builtin .unrealized_conversion_cast) ()
+        #[.of ModArithType ⟨⟨prime, storage⟩⟩] #[.felt fieldType value] blockOperands memory =
+      .ok (#[.int storage.bitwidth (LLVM.Int.constant storage.bitwidth value)], memory, none) := by
+  simp [hfield, ModArithType.bitwidth, Nat.not_le.mpr hprime]
+
+/--
+info: 'Veir.interpretOp'_unrealized_conversion_cast_modArith_felt' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interpretOp'_unrealized_conversion_cast_modArith_felt
+
+/--
+A cast of an integer to a named field of order `prime < 2 ^ 64` reads the integer as an unsigned
+number. It returns the field element of that number if the number is below `prime`. It is
+undefined behavior on a number that is not below `prime` and on poison.
+-/
+theorem interpretOp'_unrealized_conversion_cast_felt_int
+    (hfield : FeltSemantics.smallPrime? fieldType = some prime) (i : LLVM.Int w) :
+    interpretOp' (.builtin .unrealized_conversion_cast) () #[.of FeltType fieldType] #[.int w i]
+        blockOperands memory =
+      match i with
+      | .val x =>
+        if x.toNat < prime then .ok (#[.felt fieldType x.toNat], memory, none) else .ub none
+      | .poison => .ub none := by
+  cases i with
+  | val x => by_cases hx : x.toNat < prime <;> simp [hfield, hx]
+  | poison => simp [hfield]
+
+/--
+info: 'Veir.interpretOp'_unrealized_conversion_cast_felt_int' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interpretOp'_unrealized_conversion_cast_felt_int
+
+end feltCasts
 
 theorem interpretOp_some_iff {ctx : WfIRContext OpCode} {state state' : InterpreterState ctx}
   {inBounds : op.InBounds ctx.raw} :

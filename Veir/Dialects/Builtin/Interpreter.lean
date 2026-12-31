@@ -67,6 +67,10 @@ def Builtin.interpretUnrealizedConversionCastCTree {EIn : Type} {E : EIn → Typ
   | .byteType resWidth, [.int width value] =>
     if resWidth.bitwidth ≠ width then fail
     return (#[.byte width (Data.LLVM.Byte.fromInt value)], mem, none)
+  /- The cast of a field element to `mod_arith` and the cast of an integer of any width or type to
+     `felt` make no nondeterministic choice, so they run their `Interp` semantics. -/
+  | .modArithType _, [.felt _ _] | .feltType _, [.int _ _] =>
+    monadLift (interpretOp' (.builtin .unrealized_conversion_cast) () resultTypes operands #[] mem)
   | _, _ => fail
 
 /-- Interpret a builtin operation using CTrees. -/

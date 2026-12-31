@@ -169,6 +169,13 @@ theorem abs_isRefinedBy_abs_false {w : Nat} (x : Data.LLVM.Int w) (is_int_min_po
     x.abs is_int_min_poison ⊒ x.abs false := by
   grind
 
+/-! ## Unsigned value of a constant -/
+
+@[simp, grind =]
+theorem toNat?_constant_of_lt {w value : Nat} (h : value < 2 ^ w) :
+    (constant w value).toNat? = some value := by
+  simp [constant, toNat?, Nat.mod_eq_of_lt h]
+
 /-! ## Refinement by the gMIR operations
 
 Cases where, after the lowering from LLVM to gMIR, gMIR does not run the same `Data.LLVM.Int` operation
