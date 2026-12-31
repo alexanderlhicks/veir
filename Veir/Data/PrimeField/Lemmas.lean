@@ -24,8 +24,7 @@ inside `.val` by a hypothesis `h`. `grind` uses the power equations from left to
 
 Core's `Fin.val_pow` forms a `Nat` power from the value of a power, also inside the value of a
 sum or another operation by the `simp` tags of this file. The kernel can then reject a `simp` proof
-for a large numeral exponent. With `b = Fin.ofNat p 7 ^ (2 ^ 64 - 1)` and `a : Fin p`, `simp` fails
-on `(b + a).val + 0 = (b + a).val`. Core's `simp` proves it but fails on `b.val + 0 = b.val`.
+for a large numeral exponent.
 -/
 
 public section
