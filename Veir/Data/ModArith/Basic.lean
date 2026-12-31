@@ -6,7 +6,16 @@ namespace Veir.Data.ModArith
 
 public section
 
-/-! # `mod_arith` Dialect Semantics -/
+/-!
+# `mod_arith` Dialect Semantics
+
+This file defines the values of the operations `mod_arith.constant`, `add`, `sub` and `mul`.
+`constant` takes the integer attribute as an `Int` and gives its representative modulo the modulus.
+`add`, `sub` and `mul` take `LLVM.Int w` operands, apply the operation to their unsigned values,
+reduce the result modulo the modulus and return it as a `w`-bit integer. They give poison if an
+operand is poison. `ModArith.interpretOp'` in `Veir/Dialects/ModArith/OpInfo.lean` computes the
+four operations through these functions.
+-/
 
 /--
 The value denoted by `mod_arith.constant` is the canonical representative of
