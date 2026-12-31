@@ -113,9 +113,11 @@ def interpretOp' (opType : OpCode) (properties : propertiesOf opType)
       if resBw.bitwidth ≠ bw then none
       return (#[.byte bw (LLVM.Byte.fromInt val)], mem, none)
     /- The casts between `felt` and `mod_arith` are defined on the fields whose prime is below
-       `2 ^ 64`. The cast of a field element to `mod_arith` requires the prime of the field as
-       the modulus and a storage width that holds it. It writes the canonical representative to
-       the storage integer. -/
+       `2 ^ 64`. They exist for the lowering of `felt` to `mod_arith`, which covers only these
+       fields: BabyBear, KoalaBear, Mersenne31 and Goldilocks. On every other field the cast has
+       no semantics, like every pair of types without an arm in this match. The cast of a field
+       element to `mod_arith` requires the prime of the field as the modulus and a storage width
+       that holds it. It writes the canonical representative to the storage integer. -/
     | .modArithType modType, [.felt fieldType value] =>
       let some prime := FeltSemantics.smallPrime? fieldType | none
       if modType.modulus.value ≠ prime ∨ 2 ^ modType.bitwidth ≤ prime then none

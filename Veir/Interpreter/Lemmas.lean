@@ -320,18 +320,21 @@ Classical.choice, Quot.sound]
 #print axioms interpretOp'_unrealized_conversion_cast_modArith_felt
 
 /--
-A cast of an integer to a named field of order `prime < 2 ^ 64` returns the field element that the
-integer represents. It is undefined behavior on poison and on an integer that is not a canonical
-representative.
+A cast of an integer to a named field of order `prime < 2 ^ 64` reads the integer as an unsigned
+number. It returns the field element of that number if the number is below `prime`. It is
+undefined behavior on a number that is not below `prime` and on poison.
 -/
 theorem interpretOp'_unrealized_conversion_cast_felt_int
     (hfield : FeltSemantics.smallPrime? fieldType = some prime) (i : LLVM.Int w) :
     interpretOp' (.builtin .unrealized_conversion_cast) () #[.of FeltType fieldType] #[.int w i]
         blockOperands memory =
-      match i.toFelt? prime with
-      | some value => .ok (#[.felt fieldType value], memory, none)
-      | none => .ub none := by
-  cases h : i.toFelt? prime <;> simp [hfield, h]
+      match i with
+      | .val x =>
+        if x.toNat < prime then .ok (#[.felt fieldType x.toNat], memory, none) else .ub none
+      | .poison => .ub none := by
+  cases i with
+  | val x => by_cases hx : x.toNat < prime <;> simp [hfield, hx]
+  | poison => simp [hfield]
 
 /--
 info: 'Veir.interpretOp'_unrealized_conversion_cast_felt_int' depends on axioms: [propext,

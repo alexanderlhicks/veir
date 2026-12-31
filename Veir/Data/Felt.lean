@@ -26,7 +26,8 @@ def prime? (type : FeltType) : Option Nat :=
     else none
 
 /-- The prime of a named field if it is below `2 ^ 64`. The named fields with such a prime are
-    BabyBear, KoalaBear, Mersenne31 and Goldilocks. -/
+    BabyBear, KoalaBear, Mersenne31 and Goldilocks. The casts between `felt` and `mod_arith` are
+    defined on these fields only. -/
 def smallPrime? (type : FeltType) : Option Nat :=
   (prime? type).filter (· < 2 ^ 64)
 
