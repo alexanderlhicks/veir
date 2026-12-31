@@ -14,6 +14,8 @@ equations `Fin.val_add`, `val_sub`, `val_mul` and `val_neg'` for `simp` and `gri
 
 On `Fin.ofNat` and `ofInt` terms, `simp` combines a sum, difference, product or negation of casts of
 one kind into one cast. The exception is `-` on `Fin.ofNat` terms, which gives an `ofInt` term.
+`simp` does not combine a cast that another lemma or simproc rewrites first, such as
+`Fin.ofNat 7 2`, which becomes `2`, or `ofInt p 0`, which becomes `0`.
 
 A power moves out of a cast, so the lemmas on casts never make `simp` form a `Nat` power such as
 `7 ^ (2 ^ 64 - 1)`. Before that, `simp↓` lemmas take `(Fin.ofNat p (x ^ k)).val` to `x ^ k % p`
