@@ -4,6 +4,7 @@ public import Veir.IR.Simp
 public import Veir.IR.OpInfo
 public import Veir.Verifier.Basic
 public import Veir.Dialects.ModArith.Properties
+public import Veir.Data.ModArith.Basic
 public import Veir.ConstantMaterialization
 public import Veir.Interpreter.RuntimeValue.Basic
 public import Veir.Interpreter.Interp
@@ -157,35 +158,23 @@ def ModArith.interpretOp' (opType : Veir.Mod_Arith) (properties : propertiesOf o
   | .constant => do
     let some resType := resultTypes[0]? | none
     let .modArithType ⟨⟨mod, ⟨bw, _⟩⟩⟩ := resType.val | none
-    let res := LLVM.Int.constant bw (properties.value.value % mod)
+    let res := LLVM.Int.constant bw (Data.ModArith.constant mod properties.value.value)
     return (#[RuntimeValue.int bw res], none)
   | .add => do
     let some resType := resultTypes[0]? | none
     let .modArithType ⟨⟨mod, ⟨bw, _⟩⟩⟩ := resType.val | none
     let some (lhs, rhs) := ModArith.binaryOperands bw operands | none
-    let res :=
-      match lhs.toNat?, rhs.toNat? with
-      | some lhs, some rhs => LLVM.Int.constant bw ((lhs + rhs) % mod)
-      | _, _ => LLVM.Int.poison
-    return (#[RuntimeValue.int bw res], none)
+    return (#[RuntimeValue.int bw (Data.ModArith.add mod lhs rhs)], none)
   | .sub => do
     let some resType := resultTypes[0]? | none
     let .modArithType ⟨⟨mod, ⟨bw, _⟩⟩⟩ := resType.val | none
     let some (lhs, rhs) := ModArith.binaryOperands bw operands | none
-    let res :=
-      match lhs.toNat?, rhs.toNat? with
-      | some lhs, some rhs => LLVM.Int.constant bw ((Int.ofNat lhs - rhs) % mod)
-      | _, _ => LLVM.Int.poison
-    return (#[RuntimeValue.int bw res], none)
+    return (#[RuntimeValue.int bw (Data.ModArith.sub mod lhs rhs)], none)
   | .mul => do
     let some resType := resultTypes[0]? | none
     let .modArithType ⟨⟨mod, ⟨bw, _⟩⟩⟩ := resType.val | none
     let some (lhs, rhs) := ModArith.binaryOperands bw operands | none
-    let res :=
-      match lhs.toNat?, rhs.toNat? with
-      | some lhs, some rhs => LLVM.Int.constant bw ((lhs * rhs) % mod)
-      | _, _ => LLVM.Int.poison
-    return (#[RuntimeValue.int bw res], none)
+    return (#[RuntimeValue.int bw (Data.ModArith.mul mod lhs rhs)], none)
 
 instance : HasOpInfo Mod_Arith where
   verifyLocalInvariants := Mod_Arith.verifyLocalInvariants
