@@ -460,8 +460,8 @@ instance : Hashable BinaryFieldType where
 private def BinaryFieldType.modulusTailHexDigits (type : BinaryFieldType) : String :=
   String.ofList (Nat.toDigits 16 type.modulusTail.toNat)
 
--- This instance does not use `BitVec.repr`, which pads the tail with zeros to `degree / 4`
--- hexadecimal digits.
+-- This instance does not use `BitVec.repr`, which pads the tail with zeros to
+-- `max 1 ((degree + 3) / 4)` hexadecimal digits.
 @[no_expose]
 instance : Repr BinaryFieldType where
   reprPrec type _ :=
