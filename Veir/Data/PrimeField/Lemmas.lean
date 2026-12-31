@@ -16,8 +16,10 @@ On `Fin.ofNat` and `ofInt` terms, `simp` combines a sum, difference, product or 
 one kind into one cast. The exception is `-` on `Fin.ofNat` terms, which gives an `ofInt` term. A
 power moves out of a cast, so these lemmas never make `simp` form a `Nat` power such as
 `7 ^ (2 ^ 64 - 1)`. Core's `Fin.val_pow` still forms one from `(Fin.ofNat p 7 ^ (2 ^ 64 - 1)).val`.
-`simp` removes the inner `%` from `(x % p) ^ k % p` and `(i % p).toNat ^ k % p`, so it still takes
-`(Fin.ofNat p (x ^ k)).val` to `x ^ k % p`. `grind` uses the power equations from left to right.
+`simp` removes the inner `%` from `(x % p) ^ k % p` and `(i % p).toNat ^ k % p`. Before the power
+leaves the cast, `simp↓` lemmas take `(Fin.ofNat p (x ^ k)).val` to `x ^ k % p` and
+`(ofInt p (i ^ k)).val` to `(i ^ k % p).toNat`. So `simp [h]` does not rewrite such a cast inside
+`.val` by a hypothesis `h`. `grind` uses the power equations from left to right.
 The file then proves the laws of `inv` and `div`.
 -/
 
@@ -54,6 +56,9 @@ theorem ofNat_mul_ofNat (x y : Nat) : Fin.ofNat n x * Fin.ofNat n y = Fin.ofNat 
 @[simp ←, grind =]
 theorem ofNat_pow (x k : Nat) : Fin.ofNat n x ^ k = Fin.ofNat n (x ^ k) := by
   simp [Fin.ext_iff, Nat.pow_mod]
+
+@[simp↓]
+theorem val_ofNat_pow (x k : Nat) : (Fin.ofNat n (x ^ k)).val = x ^ k % n := rfl
 
 end Fin
 
@@ -109,6 +114,9 @@ theorem neg_ofInt (i : Int) : -ofInt p i = ofInt p (-i) := by
 @[simp ←, grind =]
 theorem ofInt_pow (i : Int) (k : Nat) : ofInt p i ^ k = ofInt p (i ^ k) := by
   simp only [ofInt_eq_intCast, Ring.intCast_pow]
+
+@[simp↓]
+theorem val_ofInt_pow (i : Int) (k : Nat) : (ofInt p (i ^ k)).val = (i ^ k % p).toNat := val_ofInt _
 
 @[simp, grind =]
 theorem ofNat_sub_ofNat (x y : Nat) : Fin.ofNat p x - Fin.ofNat p y = ofInt p (x - y) := by

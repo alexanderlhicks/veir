@@ -84,9 +84,10 @@ example : Fin.ofNat p 3 - Fin.ofNat p 1 = ofInt p 2 ∧
 -- `simp` does not turn a cast into the other cast, and it moves a power out of a cast
 example : ofInt p x = Fin.ofNat p x ∧ ofInt p (-1) = -1 := by (fail_if_success simp); grind
 example : Fin.ofNat p x ^ k = Fin.ofNat p (x ^ k) ∧ ofInt p i ^ k = ofInt p (i ^ k) := by simp
--- For a variable `p`, `simp` takes the value of a cast of a power to the power modulo `p`
+-- `simp` takes the value of a cast of a power to the power modulo `p`
 example : (Fin.ofNat p (x ^ k)).val = x ^ k % p ∧ (Fin.ofNat p (2 ^ k)).val = 2 ^ k % p ∧
-    (ofInt p (i ^ k)).val = (i ^ k % p).toNat := by simp
+    (ofInt p (i ^ k)).val = (i ^ k % p).toNat ∧ (Fin.ofNat p (p ^ k)).val = p ^ k % p ∧
+    (Fin.ofNat 7 (3 ^ k)).val = 3 ^ k % 7 := by simp
 example (h : x ^ k < p) : (Fin.ofNat p (x ^ k)).val = x ^ k := by simp [Nat.mod_eq_of_lt h]
 #guard_msgs in
 example (a b : Fin goldilocks) (ha : a = Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat))
