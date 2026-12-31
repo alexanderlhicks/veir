@@ -24,6 +24,12 @@ example (operands : Array RuntimeValue) (i : IntegerType) (b : LLVM.ByteType)
         .int m.modulus.type.bitwidth vm, .reg vr, .addr vp, .felt felt vfelt] := by
   simp
 
+/-! A binary-field element is an integer whose bitwidth is the degree of its type. -/
+example (operands : Array RuntimeValue) (b c : BinaryFieldType) :
+    ArrayConforms operands #[.of BinaryFieldType b, .of BinaryFieldType c] ↔
+    ∃ x y, operands = #[.int b.degree x, .int c.degree y] := by
+  simp
+
 /-! Unknown type attributes remain unconstrained. -/
 example (operands : Array RuntimeValue) (unknown : TypeAttr) (felt : FeltType)
     (i : IntegerType) :

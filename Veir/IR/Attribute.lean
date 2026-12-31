@@ -436,6 +436,37 @@ deriving Inhabited, Repr, DecidableEq, Hashable
 public def ModArithType.bitwidth (ty : ModArithType) : Nat :=
   ty.modulus.type.bitwidth
 
+/--
+  The type `!binary_field.elem<degree, modulusTail>` of the elements of the ring
+  `GF(2)[x]/(x^degree + modulusTail)`. This ring is the field `GF(2^degree)` exactly when the
+  modulus `x^degree + modulusTail` is irreducible, which the type does not check. Since
+  `modulusTail` is a bitvector of width `degree`, the modulus is monic of degree `degree` by
+  construction. A degree of 0 gives the zero ring.
+-/
+structure BinaryFieldType where
+  /-- The degree of the modulus, which is the number of coefficients of an element. -/
+  degree : Nat
+  /-- The tail of the modulus: its coefficients below `x^degree`. Bit `i` is that of `x^i`. -/
+  modulusTail : BitVec degree
+deriving Inhabited, DecidableEq
+
+-- This instance does not use `BitVec.hash`. That function recurses on 64-bit words, and its step
+-- at width `w` computes `2 ^ (w - 64)`, so its time is quadratic in the degree. For a degree past
+-- the exponent bound of `Nat.pow` it panics.
+instance : Hashable BinaryFieldType where
+  hash type := mixHash (hash type.degree) (hash type.modulusTail.toNat)
+
+/-- The lower-case hexadecimal digits of the modulus tail, without leading zeros. -/
+private def BinaryFieldType.modulusTailHexDigits (type : BinaryFieldType) : String :=
+  String.ofList (Nat.toDigits 16 type.modulusTail.toNat)
+
+-- This instance does not use `BitVec.repr`, which pads the tail with zeros to `degree / 4`
+-- hexadecimal digits.
+@[no_expose]
+instance : Repr BinaryFieldType where
+  reprPrec type _ :=
+    s!"\{ degree := {type.degree}, modulusTail := 0x{type.modulusTailHexDigits}#{type.degree} }"
+
 namespace SMT
 
 /--
@@ -886,6 +917,8 @@ inductive Attribute
 | modArithType (type : ModArithType)
 /-- LLZK felt type -/
 | feltType (type : FeltType)
+/-- Binary-field element type (`!binary_field.elem<degree, modulusTail>`) -/
+| binaryFieldType (type : BinaryFieldType)
 /-- LLZK felt-const attribute (`#felt<const N> : !felt.type`) -/
 | feltConstAttr (attr : FeltConstAttr)
 /-- MLIR builtin index type -/
@@ -1197,6 +1230,10 @@ instance : ToString SymbolRefAttr where
 instance : ToString ModArithType where
   toString type := s!"!mod_arith.int<{type.modulus}>"
 
+@[no_expose]
+instance : ToString BinaryFieldType where
+  toString type := s!"!binary_field.elem<{type.degree}, 0x{type.modulusTailHexDigits}>"
+
 instance : ToString FeltType where
   toString type := match type.fieldName with
     | some name => s!"!felt.type<\"{escapeStringLiteral name}\">"
@@ -1435,6 +1472,7 @@ partial def Attribute.toString (attr : Attribute) : String :=
   | .functionType type => type.toString
   | .modArithType type => ToString.toString type
   | .feltType type => ToString.toString type
+  | .binaryFieldType type => ToString.toString type
   | .feltConstAttr attr => ToString.toString attr
   | .indexType type => ToString.toString type
   | .cirIntType type => ToString.toString type
@@ -1990,6 +2028,8 @@ def Attribute.decEq (attr1 attr2 : @& Attribute) : Decidable (attr1 = attr2) := 
     exact IsAttr.decEqAgainst x attr2 (decEq x)
   case feltType x =>
     exact IsAttr.decEqAgainst x attr2 (decEq x)
+  case binaryFieldType x =>
+    exact IsAttr.decEqAgainst x attr2 (decEq x)
   case feltConstAttr x =>
     exact IsAttr.decEqAgainst x attr2 (decEq x)
   case indexType x =>
@@ -2112,6 +2152,7 @@ def isType (attr : Attribute) : Bool :=
   | .functionType _ => true
   | .modArithType _ => true
   | .feltType _ => true
+  | .binaryFieldType _ => true
   | .feltConstAttr _ => false
   | .indexType _ => true
   | .cirIntType _ => true
@@ -2205,6 +2246,8 @@ theorem isType_functionType type : (Attribute.of FunctionType type).isType = tru
 theorem isType_modArithType type : (Attribute.of ModArithType type).isType = true := by rfl
 @[simp, grind =]
 theorem isType_feltType type : (Attribute.of FeltType type).isType = true := by rfl
+@[simp, grind =]
+theorem isType_binaryFieldType type : (Attribute.of BinaryFieldType type).isType = true := by rfl
 @[simp, grind =]
 theorem isType_indexType type : (Attribute.of IndexType type).isType = true := by rfl
 @[simp, grind =]
@@ -2482,6 +2525,7 @@ type_attribute_instance FunctionType => Attribute.functionType
 type_attribute_instance LLVMFunctionType => Attribute.llvmFunctionType
 type_attribute_instance ModArithType => Attribute.modArithType
 type_attribute_instance FeltType => Attribute.feltType
+type_attribute_instance BinaryFieldType => Attribute.binaryFieldType
 type_attribute_instance IndexType => Attribute.indexType
 type_attribute_instance CirIntType => Attribute.cirIntType
 type_attribute_instance CirBoolType => Attribute.cirBoolType

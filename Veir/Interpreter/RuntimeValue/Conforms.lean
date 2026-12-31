@@ -26,6 +26,7 @@ def Conforms (val : RuntimeValue) (ty : TypeAttr) : Prop :=
   | .float type _, ⟨.floatType floatType, _⟩ => floatType = type
   | .byte bw _, ⟨.byteType byteType, _⟩ => byteType.bitwidth = bw
   | .int bw _, ⟨.modArithType modArithType, _⟩ => modArithType.modulus.type.bitwidth = bw
+  | .int bw _, ⟨.binaryFieldType binaryFieldType, _⟩ => binaryFieldType.degree = bw
   | .int bw _, ⟨.indexType _, _⟩ => bw = IndexType.bitwidth
   | .reg _, ⟨.registerType _, _⟩ => True
   | .addr _, ⟨.llvmPointerType _, _⟩ => True
@@ -54,42 +55,59 @@ theorem Conforms.integerType :
     Conforms runtimeValue (.of IntegerType intType) ↔
     ∃ val, runtimeValue = .int intType.bitwidth val := by
   simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, Conforms]
-  grind (branches := 20)
+  grind
 
 @[simp, grind =]
 theorem Conforms.byteType {runtimeValue byteType} :
     Conforms runtimeValue (.of LLVM.ByteType byteType) ↔
     ∃ val, runtimeValue = .byte byteType.bitwidth val := by
   simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, Conforms]
-  grind (branches := 20)
+  grind
 
 @[simp, grind =]
 theorem Conforms.floatType :
     Conforms runtimeValue (.of FloatType fltType) ↔
     ∃ val, runtimeValue = .float fltType val := by
   simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, Conforms]
-  grind (branches := 20)
+  grind
 
 @[simp, grind =]
 theorem Conforms.modArithType {runtimeValue modArithType} :
     Conforms runtimeValue (.of ModArithType modArithType) ↔
     ∃ val, runtimeValue = .int modArithType.modulus.type.bitwidth val := by
   simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, Conforms]
-  grind (branches := 20)
+  grind
+
+/--
+  A runtime value conforms to `!binary_field.elem<n, f>` exactly when it is an integer of
+  bitwidth `n`, value or poison.
+-/
+@[simp, grind =]
+theorem Conforms.binaryFieldType {runtimeValue binaryFieldType} :
+    Conforms runtimeValue (.of BinaryFieldType binaryFieldType) ↔
+    ∃ val, runtimeValue = .int binaryFieldType.degree val := by
+  simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, Conforms]
+  grind
+
+/--
+info: 'Veir.RuntimeValue.Conforms.binaryFieldType' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Conforms.binaryFieldType
 
 @[simp, grind =]
 theorem Conforms.indexType :
     Conforms runtimeValue (.of IndexType idxType) ↔
     ∃ val, runtimeValue = .int IndexType.bitwidth val := by
   simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, Conforms]
-  grind (branches := 20)
+  grind
 
 @[simp, grind =]
 theorem Conforms.registerType :
     Conforms runtimeValue (.of RegisterType regType) ↔
     ∃ val, runtimeValue = .reg val := by
   simp only [TypeAttr.of_def, Attribute.of_def, IsAttr.inject, Conforms]
-  grind (branches := 20)
+  grind
 
 @[simp, grind =]
 theorem Conforms.llvmPointerType :

@@ -888,6 +888,35 @@ def parseOptionalModArithType : AttrParserM (Option TypeAttr) := do
   return some (ModArithType.mk modulus)
 
 /--
+  Parse a binary-field element type, if present.
+  Its syntax is `!binary_field.elem<n, f>`, for example `!binary_field.elem<8, 0x1b>`. The integer
+  `n` is the degree. The integer `f` is the tail of the modulus `x^n + f`, and bit `i` of `f` is
+  the coefficient of `x^i`. The parser rejects an `f` of `2^n` or more.
+-/
+def parseOptionalBinaryFieldType : AttrParserM (Option TypeAttr) := do
+  let token ← peekToken
+  let .exclamationIdent := token.kind | return none
+  let input := (← getThe ParserState).input
+  let typeName := { token.slice with start := token.slice.start + 1 }.of input
+  if typeName ≠ "binary_field.elem".toByteArray then
+    return none
+  let _ ← consumeToken
+  parsePunctuation "<"
+  let degree := (← parseInteger false false "binary-field degree expected").toNat
+  parsePunctuation ","
+  let tailPos ← getPos
+  let tail := (← parseInteger false false "binary-field modulus tail expected").toNat
+  parsePunctuation ">"
+  -- The shift tests `tail < 2 ^ degree` without computing `2 ^ degree`.
+  if h : tail >>> degree = 0 then
+    have hlt : tail < 2 ^ degree := by
+      rw [Nat.shiftRight_eq_div_pow] at h
+      exact Nat.lt_of_div_eq_zero (Nat.two_pow_pos degree) h
+    return some (BinaryFieldType.mk degree (.ofNatLT tail hlt))
+  else
+    throwAt tailPos s!"binary-field modulus tail must be below 2^{degree}"
+
+/--
   Parse an optional felt-type field-name annotation: `<"name">`.
 -/
 def parseOptionalFeltFieldName : AttrParserM (Option ByteArray) := do
@@ -1470,6 +1499,8 @@ partial def parseOptionalType : AttrParserM (Option TypeAttr) := do
     return some modArithType
   if let some feltType ← parseOptionalFeltType then
     return some feltType
+  if let some binaryFieldType ← parseOptionalBinaryFieldType then
+    return some binaryFieldType
   if let some cirIntType ← parseOptionalCirIntType then
     return some cirIntType
   if let some cirBoolType ← parseOptionalCirBoolType then
