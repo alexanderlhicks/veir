@@ -7,7 +7,7 @@ meta import Veir.Data.BinaryField
 
 Known answers in `GF(2^8)` and `GF(2^64)` with the modulus `x^n + x^4 + x^3 + x + 1`, where
 `f = 0x1b`, then `GF(2^8)` with a second modulus, the reducible modulus `x^2` and `inv 0` at
-width 1. Examples check lemmas as `simp` uses them.
+width 1. Examples check lemmas as `simp`, `grind`, `ac_rfl` and `rw` use them.
 -/
 
 namespace UnitTest.BinaryField
@@ -20,16 +20,14 @@ open Veir.Data.BinaryField
 -- `x^8 + x^4 + x^3 + x + 1`, first the examples of FIPS 197 (2001), sections 4.1 to 4.2.1.
 -- The independent computation uses schoolbook carry-less products, long division by the
 -- modulus, square-and-multiply for powers and the extended Euclidean algorithm for inverses.
--- `zero_mul` and `one_mul` give the products with `0` and `1` on the left.
+-- `zero_mul`, `mul_zero`, `one_mul` and `mul_one` give the products with `0` and `1`, and
+-- `mul_comm` gives the products with the factors exchanged.
 #guard add 0x57#8 0x83#8 = 0xd4#8
 #guard mul 0x1b#8 0x57#8 0x83#8 = 0xc1#8
-#guard mul 0x1b#8 0x83#8 0x57#8 = 0xc1#8
 #guard mul 0x1b#8 0x57#8 0x13#8 = 0xfe#8
 #guard mul 0x1b#8 0x80#8 0x02#8 = 0x1b#8  -- `x^7 * x = x^8`, which equals `f` modulo `x^8 + f`
 #guard mul 0x1b#8 0x80#8 0x80#8 = 0x9a#8
 #guard mul 0x1b#8 0xff#8 0xff#8 = 0x13#8
-#guard mul 0x1b#8 0x57#8 0x00#8 = 0x00#8
-#guard mul 0x1b#8 0x57#8 0x01#8 = 0x57#8
 #guard square 0x1b#8 0x57#8 = 0xa5#8
 -- carry-less products, and the remainders of `x^8`, `x^15` and a carry-less product
 #guard clmul 0x57#8 0x83#8 = 0x2b79#16
@@ -59,7 +57,6 @@ open Veir.Data.BinaryField
 -- `2 ^ 64`, and inverses
 #guard add 0x01090913877ed8ed#64 0x66ab35ac2768468f#64 = 0x67a23cbfa0169e62#64
 #guard mul 0x1b#64 0x01090913877ed8ed#64 0x66ab35ac2768468f#64 = 0x50c4519dc383744a#64
-#guard mul 0x1b#64 0x66ab35ac2768468f#64 0x01090913877ed8ed#64 = 0x50c4519dc383744a#64
 #guard mul 0x1b#64 0xa7715ae18f12a3b5#64 0x05743059f43fa4f5#64 = 0xeb64cd9cd9cda6df#64
 #guard mul 0x1b#64 0x8000000000000000#64 0x02#64 = 0x1b#64  -- `x^63 * x = x^64`
 #guard mul 0x1b#64 0x8000000000000000#64 0x8000000000000000#64 = 0xc00000000000005a#64
@@ -98,7 +95,8 @@ open Veir.Data.BinaryField
 
 /-! ## The equations at zero and one, as `simp` uses them -/
 
-example {n : Nat} (f a : BitVec n) : mul f 1#n (add a (mul f (mul f a 0#n) a)) = a := by simp
+example {n : Nat} (f a : BitVec n) :
+    mul f (add (mul f 1#n a) (mul f (mul f a 0#n) a)) 1#n = a := by simp
 example {n : Nat} (f : BitVec n) : add (square f 1#n) (square f 0#n) = 1#n := by simp
 
 /-! ## The unfolding equations of the recursions, as `simp` uses them -/
@@ -107,5 +105,24 @@ example {n m : Nat} (f a : BitVec n) (p : BitVec m) :
     mulPoly' f a 1 p = if p.getLsbD 0 then a else 0#n := by simp
 example {n : Nat} (f a : BitVec n) (e : Nat) :
     pow' f a 1 e = if e % 2 = 1 then mul f (square f 1#n) a else square f 1#n := by simp
+
+/-! ## The ring laws and the Frobenius law, as `grind` and `ac_rfl` use them -/
+
+example {n : Nat} (f a b c : BitVec n) : mul f a (mul f b c) = mul f c (mul f b a) := by grind
+example {n : Nat} (f a b c : BitVec n) : mul f a (mul f b c) = mul f (mul f c a) b := by ac_rfl
+example {n : Nat} (f a b c : BitVec n) : mul f a (add b c) = add (mul f c a) (mul f b a) := by
+  grind
+example {n : Nat} (f a b c : BitVec n) : mul f (add a b) c = add (mul f c a) (mul f b c) := by
+  grind
+example {n : Nat} (f a b : BitVec n) : square f (add a b) = add (square f a) (square f b) := by
+  grind
+
+/-! ## `getLsbD_clmul`, as a proof about the bits of `clmul` rewrites with it -/
+
+-- bit 1 of the carry-less product is `a₀ b₁ + a₁ b₀` at every width
+example {n : Nat} (a b : BitVec n) :
+    (clmul a b).getLsbD 1 = (a.getLsbD 0 && b.getLsbD 1 ^^ a.getLsbD 1 && b.getLsbD 0) := by
+  rw [getLsbD_clmul]
+  grind [List.range_succ]
 
 end UnitTest.BinaryField

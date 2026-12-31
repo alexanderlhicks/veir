@@ -24,5 +24,7 @@ coefficient of `p`:
 
 * `Veir.Data.BinaryField.Basic` defines `add`, `mulX`, `mulPoly`, `mul`, `clmul`, `reduce`,
   `square`, `pow` and `inv`.
-* `Veir.Data.BinaryField.Lemmas` proves the boundary and unfolding equations of the operations.
+* `Veir.Data.BinaryField.Lemmas` proves the boundary and unfolding equations of the operations,
+  commutativity and associativity of `add` and `mul f`, distributivity of `mul f` over `add`, the
+  Frobenius law `square_xor`, and each coefficient of `clmul` as a parity (`getLsbD_clmul`).
 -/
