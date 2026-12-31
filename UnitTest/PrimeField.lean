@@ -43,13 +43,14 @@ example (p : Nat) (a : Fin p) (n : Nat) : (a ^ n).val = a.val ^ n % p := by grin
 #guard (6 : Fin 7) / 4 = 1 ∧ div (6 : Fin 7) 4 = 5
 example : inv (7 : Fin goldilocks) = 2635249152773512046 := by decide +kernel
 
-/-! ## A proof of `IsPrime 7` by bounding the divisor lets `mul_inv_cancel` apply in `Fin 7` -/
+/-! ## A proof of `IsPrime 7` lets `mul_inv_cancel` apply in `Fin 7`, and 1 and 6 are not prime -/
 
 local instance : IsPrime 7 where
   two_le := by decide
   eq_one_or_self_of_dvd d h := (by decide : ∀ d < 8, d ∣ 7 → d = 1 ∨ d = 7) d
     (Nat.lt_succ_of_le (Nat.le_of_dvd (by decide) h)) h
 example (a : Fin 7) (h : a ≠ 0) : a * inv a = 1 := mul_inv_cancel h
+example : ¬ IsPrime 1 ∧ ¬ IsPrime 6 := ⟨(nomatch ·.two_le), fun ⟨_, h⟩ => nomatch h 2 ⟨3, rfl⟩⟩
 
 /-! ## Composite moduli: `a * inv a` is `Fin.ofNat p (a.val.gcd p)`, which need not be 1 -/
 
