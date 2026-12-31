@@ -5,16 +5,20 @@
 // RUN: veir-opt %s --print-op-generic -p='mod-arith-to-arith{barrett pow2-width},coerce-mod-arith-function-boundaries{pow2-width},reconcile-cast' | veir-interpret | filecheck %s --check-prefix=POW2
 
 // The lowering of mod_arith.constant, add and sub computes the values of the mod_arith
-// operations at the boundary of each range. The runs cover the reductions full and barrett and
-// both width legalizations.
+// operations at the boundary of each range, in the widths 1, 3, 8 and 64. The runs cover the
+// reductions full and barrett and both width legalizations.
 // The first run interprets the mod_arith program, the others interpret its lowering.
 // Modulus 251 in i8: the largest representative is 250. The sum 250 + 250 of add and the sum
 // 250 + 251 that sub computes need 9 bits.
-// Modulus 7 is the largest modulus in i3. With pow2-width its values are stored in i4. The
-// POW2 line checks the two pow2-width runs, and the CHECK line checks the other three.
+// Modulus 7 is the largest modulus in i3. With pow2-width its values are stored in i4.
+// Modulus q = 2^64 - 59 is the largest prime below 2^64. The sum (q - 1) + (q - 1) of add and
+// the sum (q - 1) + q that sub computes need 65 bits.
+// Modulus 1 is the only modulus in i1, and every value modulo 1 is 0. The widths 1 and 64 are
+// powers of two, so pow2-width keeps them.
+// The POW2 line checks the two pow2-width runs, and the CHECK line checks the other three.
 
 "builtin.module"() ({
-  "func.func"() <{sym_name = "main", function_type = () -> (!mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<7 : i3>, !mod_arith.int<7 : i3>)}> ({
+  "func.func"() <{sym_name = "main", function_type = () -> (!mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<7 : i3>, !mod_arith.int<7 : i3>, !mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<1 : i1>, !mod_arith.int<1 : i1>, !mod_arith.int<1 : i1>)}> ({
     %zero = "mod_arith.constant"() <{"value" = 0 : i8}> : () -> !mod_arith.int<251 : i8>
     %one = "mod_arith.constant"() <{"value" = 1 : i8}> : () -> !mod_arith.int<251 : i8>
     %max = "mod_arith.constant"() <{"value" = 250 : i8}> : () -> !mod_arith.int<251 : i8>
@@ -34,9 +38,21 @@
     %nil = "mod_arith.constant"() <{"value" = 0 : i3}> : () -> !mod_arith.int<7 : i3>
     %add3 = "mod_arith.add"(%six, %six) : (!mod_arith.int<7 : i3>, !mod_arith.int<7 : i3>) -> !mod_arith.int<7 : i3>
     %sub3 = "mod_arith.sub"(%nil, %six) : (!mod_arith.int<7 : i3>, !mod_arith.int<7 : i3>) -> !mod_arith.int<7 : i3>
-    "func.return"(%zero, %max, %wide, %neg, %add0, %add1, %add2, %sub0, %sub1, %sub2, %add3, %sub3) : (!mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<7 : i3>, !mod_arith.int<7 : i3>) -> ()
+    // modulo q = 2^64 - 59: 18446744073709551615 = 2^64 - 1 and 2^64 - 1 mod q = 58,
+    // (q - 1) + (q - 1) = q - 2, 0 - (q - 1) = 1, (q - 1) - 0 = q - 1
+    %max64 = "mod_arith.constant"() <{"value" = 18446744073709551556 : i64}> : () -> !mod_arith.int<18446744073709551557 : i64>
+    %wide64 = "mod_arith.constant"() <{"value" = 18446744073709551615 : i64}> : () -> !mod_arith.int<18446744073709551557 : i64>
+    %nil64 = "mod_arith.constant"() <{"value" = 0 : i64}> : () -> !mod_arith.int<18446744073709551557 : i64>
+    %add4 = "mod_arith.add"(%max64, %max64) : (!mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<18446744073709551557 : i64>) -> !mod_arith.int<18446744073709551557 : i64>
+    %sub4 = "mod_arith.sub"(%nil64, %max64) : (!mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<18446744073709551557 : i64>) -> !mod_arith.int<18446744073709551557 : i64>
+    %sub5 = "mod_arith.sub"(%max64, %nil64) : (!mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<18446744073709551557 : i64>) -> !mod_arith.int<18446744073709551557 : i64>
+    // modulo 1: 1 mod 1 = 0, 0 + 0 = 0, 0 - 0 = 0
+    %bit = "mod_arith.constant"() <{"value" = 1 : i1}> : () -> !mod_arith.int<1 : i1>
+    %add5 = "mod_arith.add"(%bit, %bit) : (!mod_arith.int<1 : i1>, !mod_arith.int<1 : i1>) -> !mod_arith.int<1 : i1>
+    %sub6 = "mod_arith.sub"(%bit, %bit) : (!mod_arith.int<1 : i1>, !mod_arith.int<1 : i1>) -> !mod_arith.int<1 : i1>
+    "func.return"(%zero, %max, %wide, %neg, %add0, %add1, %add2, %sub0, %sub1, %sub2, %add3, %sub3, %max64, %wide64, %add4, %sub4, %sub5, %bit, %add5, %sub6) : (!mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<251 : i8>, !mod_arith.int<7 : i3>, !mod_arith.int<7 : i3>, !mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<18446744073709551557 : i64>, !mod_arith.int<1 : i1>, !mod_arith.int<1 : i1>, !mod_arith.int<1 : i1>) -> ()
   }) : () -> ()
 }) : () -> ()
 
-// CHECK: Program output: #[0x00#8, 0xfa#8, 0x04#8, 0x7b#8, 0x00#8, 0x00#8, 0xf9#8, 0x01#8, 0xfa#8, 0x00#8, 0x5#3, 0x1#3]
-// POW2:  Program output: #[0x00#8, 0xfa#8, 0x04#8, 0x7b#8, 0x00#8, 0x00#8, 0xf9#8, 0x01#8, 0xfa#8, 0x00#8, 0x5#4, 0x1#4]
+// CHECK: Program output: #[0x00#8, 0xfa#8, 0x04#8, 0x7b#8, 0x00#8, 0x00#8, 0xf9#8, 0x01#8, 0xfa#8, 0x00#8, 0x5#3, 0x1#3, 0xffffffffffffffc4#64, 0x000000000000003a#64, 0xffffffffffffffc3#64, 0x0000000000000001#64, 0xffffffffffffffc4#64, 0x0#1, 0x0#1, 0x0#1]
+// POW2:  Program output: #[0x00#8, 0xfa#8, 0x04#8, 0x7b#8, 0x00#8, 0x00#8, 0xf9#8, 0x01#8, 0xfa#8, 0x00#8, 0x5#4, 0x1#4, 0xffffffffffffffc4#64, 0x000000000000003a#64, 0xffffffffffffffc3#64, 0x0000000000000001#64, 0xffffffffffffffc4#64, 0x0#1, 0x0#1, 0x0#1]
