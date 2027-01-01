@@ -41,3 +41,4 @@ import UnitTest.BinaryField
 import UnitTest.Casting
 import UnitTest.ModArithLemmas
 import UnitTest.ModArithToArith
+import UnitTest.BinaryFieldDialect
