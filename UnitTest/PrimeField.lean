@@ -58,15 +58,11 @@ example : ¬ IsPrime 1 ∧ ¬ IsPrime 6 := ⟨(nomatch ·.two_le), fun ⟨_, h�
 -- The power `a ^ (p - 2)` does not invert the unit 2 modulo 9.
 #guard (2 : Fin 9) ^ (9 - 2) = 2 ∧ inv (2 : Fin 9) = 5
 
-/-! ## `simp [prime_field]` gives each operation's representative and proves its bound `< p` -/
+/-! ## `simp [prime_field]` proves the bound `< p` of each operation's representative -/
 
 section
 variable {p : Nat} [NeZero p] (x y z k : Nat) (i j : Int) (a b : Fin p)
 
-example (hx : x < p) (hy : y < p) : ((⟨x, hx⟩ : Fin p) + ⟨y, hy⟩).val = (x + y) % p ∧
-    ((⟨x, hx⟩ : Fin p) - ⟨y, hy⟩).val = (p - y + x) % p ∧
-    ((⟨x, hx⟩ : Fin p) * ⟨y, hy⟩).val = x * y % p ∧ (-(⟨x, hx⟩ : Fin p)).val = (p - x) % p ∧
-    ((⟨x, hx⟩ : Fin p) ^ k).val = x ^ k % p := by simp [prime_field]
 example : (Fin.ofNat p x + Fin.ofNat p y).val < p ∧ (Fin.ofNat p x - Fin.ofNat p y).val < p ∧
     (Fin.ofNat p x * Fin.ofNat p y).val < p ∧ (-Fin.ofNat p x).val < p ∧ (a ^ k).val < p := by
   simp [prime_field]
@@ -82,7 +78,7 @@ example : Fin.ofNat p y + Fin.ofNat p 2 * Fin.ofNat p x = Fin.ofNat p (y + 2 * x
     -Fin.ofNat p 2 = ofInt p (-2) := by simp [prime_field]
 example : Fin.ofNat p 3 - Fin.ofNat p 1 = ofInt p 2 ∧ (Fin.ofNat p x - Fin.ofNat p y) * ofInt p j =
     ofInt p ((x - y : Int) * j) := by simp [prime_field]
--- `simp [prime_field]` does not turn a cast into the other cast, and it moves a power out of a cast
+-- `simp [prime_field]` leaves `ofInt p x` and `ofInt p (-1)` alone, and moves a power out of a cast
 example : ofInt p x = Fin.ofNat p x ∧ ofInt p (-1) = -1 := by
   (fail_if_success simp [prime_field]); grind [=_ ofInt_natCast]
 example : Fin.ofNat p x ^ k = Fin.ofNat p (x ^ k) ∧ ofInt p i ^ k = ofInt p (i ^ k) ∧
@@ -117,17 +113,21 @@ example : div a 0 = 0 ∧ (inv a).val = ((Nat.extendedGcd a.val p).coeffA % p).t
 example [IsPrime p] (h : a * b = 1) : inv a = b := by grind
 example [IsPrime p] : inv (inv a) = a := by grind
 example [IsPrime p] (h : a ≠ 0) : a * inv a = 1 := by simp [h]
-end
 -- With `IsPrime p` alone, the low-priority instance `IsPrime.neZero` supplies `NeZero p`
 example {p : Nat} [IsPrime p] (a b : Fin p) (h : b ≠ 0) : div a b * b = a := by grind
 
-/-! ## Without `prime_field`, `simp` does not rewrite the value or a cast of these large powers -/
+/-! ## Plain `simp` uses no value equation of `+`, `-`, `*` or `-a` and moves no power into casts -/
 
+example : (a + b).val = (a.val + b.val) % p ∧ (a - b).val = (p - b.val + a.val) % p ∧
+    (a * b).val = a.val * b.val % p ∧ (-a).val = (p - a.val) % p ∧ (ofInt p i).val = (i % p).toNat ∧
+    Fin.ofNat p x + Fin.ofNat p y = Fin.ofNat p (x + y) ∧ Fin.ofNat p x ^ k = Fin.ofNat p (x ^ k) ∧
+    ofInt p i ^ k = ofInt p (i ^ k) := by (fail_if_success simp); simp [prime_field]
 example : let x := (-(Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat))).val; x + 0 = x := by simp
 example : let x := (Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat) + 1).val; x + 0 = x := by simp
 #guard_msgs in
 example (a b : Fin goldilocks) (ha : a = Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat))
     (hb : b = ofInt goldilocks 7 ^ (2 ^ 64 - 1 : Nat)) : a + 0 = a ∧ b + 0 = b := by simp [ha, hb]
+end
 
 /-! ## In-build axiom guards of the headlines that live in core: the ring instance and power laws -/
 
