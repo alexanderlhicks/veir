@@ -1,18 +1,22 @@
 import Veir.Dialects.ResultsConform
 import Veir.Dialects.Monotonicity
+import Veir.Verifier
 
 /-!
 # Tests of the `binary_field` dialect
 
-The flags of `binary_field.add` and the axioms of the instances of the opcodes.
+The flags of the operations and the axioms of the instances of their opcodes. The verifier check
+that the value of a constant is normalized for its width.
 -/
 
 namespace Veir
 
 /-! ## Flags -/
 
--- `add` has no memory effect and is commutative.
+-- Neither operation has a memory effect, and `add` is commutative.
 #guard OpCode.getEffects (.binary_field .add) (default : Unit) == .none
+#guard OpCode.getEffects (.binary_field .constant) (default : BinaryFieldConstantProperties)
+  == .none
 #guard OpCode.isCommutative (.binary_field .add)
 
 /-! ## Axioms -/
@@ -42,5 +46,33 @@ CTree.Sim, Classical.choice, Quot.sound, CTree.Sim.ub]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms binary_field_interpretCTreeMonotone_not_assumed
+
+/-! ## Verifier -/
+
+/-- Verify a `builtin.module` holding one `binary_field.constant` of value `value` and type
+`!binary_field.elem<width, 0x0>`. The function builds the operation directly, because no text
+input gives the operation a `value` that is not normalized. It builds the tail `0x0` with
+`ofNatLT`, as the parser does, since `0 : BitVec width` computes `2 ^ width`. -/
+def verifyBinaryFieldConstant (width : Nat) (value : Int) : Except String Unit := do
+  let (ctx, moduleOp) := WfIRContext.create! OpCode
+  let block := ((moduleOp.getRegion! ctx.raw 0).getFirstBlock! ctx.raw).get!
+  let props : BinaryFieldConstantProperties := ⟨IntegerAttr.mk value (IntegerType.signless width)⟩
+  let (ctx, _) :=
+    (WfRewriter.createOp! ctx Binary_Field.constant
+      #[BinaryFieldType.mk width (.ofNatLT 0 (Nat.two_pow_pos width))] #[] #[] #[]
+      props (some (.atEnd block))).get!
+  ctx.verify moduleOp
+
+-- The normalized values of `i<width>` are 0 and 1 for `i1` and the signed range for a wider
+-- type. The verifier accepts the bounds and rejects their neighbours with the full message.
+#guard ([(1, -1, false), (1, 2, false), (8, 128, false), (8, -129, false), (8, 256, false),
+    (64, -2 ^ 63 - 1, false), (64, 2 ^ 63, false), (1, 0, true), (1, 1, true), (8, -128, true),
+    (8, 127, true), (64, -2 ^ 63, true), (64, 2 ^ 63 - 1, true)] : List (Nat × Int × Bool)).all
+  fun (width, value, valid) => verifyBinaryFieldConstant width value ==
+    if valid then .ok ()
+    else .error s!"binary_field.constant: value {value} is not normalized for i{width}"
+
+-- The verifier does not compute `2 ^ width`, which panics at this width.
+#guard ([0, 1, -1] : List Int).all (verifyBinaryFieldConstant 100000000000 · == .ok ())
 
 end Veir
