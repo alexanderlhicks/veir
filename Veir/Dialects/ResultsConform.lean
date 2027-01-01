@@ -1,5 +1,6 @@
 module
 
+public import Veir.Dialects.BinaryField.ResultsConform
 public import Veir.Dialects.Cf.ResultsConform
 
 public section

@@ -26,6 +26,7 @@ match opCode with
 | .rv64 op => Rv64.propertiesOf op
 | .riscv_regalloc op => Riscv_RegAlloc.propertiesOf op
 | .mod_arith op => Mod_Arith.propertiesOf op
+| .binary_field op => Binary_Field.propertiesOf op
 | .cf op => Cf.propertiesOf op
 | .comb op => Comb.propertiesOf op
 | .hw op => HW.propertiesOf op
@@ -61,6 +62,7 @@ def OpCode.getEffects (opCode : OpCode) (props : _propertiesOf opCode) : MemoryE
   | .rv64 op, props => Rv64.getEffects op props
   | .riscv_regalloc op, props => Riscv_RegAlloc.getEffects op props
   | .mod_arith op, props => Mod_Arith.getEffects op props
+  | .binary_field op, props => Binary_Field.getEffects op props
   | .cf op, props => Cf.getEffects op props
   | .comb op, props => Comb.getEffects op props
   | .hw op, props => HW.getEffects op props
@@ -95,6 +97,7 @@ def OpCode.tryFold (opCode : OpCode) (props : _propertiesOf opCode)
   | .rv64 op, props => HasOpInfo.tryFold op props resultTypes constantOperands
   | .riscv_regalloc op, props => HasOpInfo.tryFold op props resultTypes constantOperands
   | .mod_arith op, props => HasOpInfo.tryFold op props resultTypes constantOperands
+  | .binary_field op, props => HasOpInfo.tryFold op props resultTypes constantOperands
   | .cf op, props => HasOpInfo.tryFold op props resultTypes constantOperands
   | .comb op, props => HasOpInfo.tryFold op props resultTypes constantOperands
   | .hw op, props => HasOpInfo.tryFold op props resultTypes constantOperands
@@ -129,6 +132,7 @@ def OpCode.getRegionKind (opCode : OpCode) (index : Nat) : RegionKind :=
   | .rv64 op => HasOpInfo.getRegionKind op index
   | .riscv_regalloc op => HasOpInfo.getRegionKind op index
   | .mod_arith op => HasOpInfo.getRegionKind op index
+  | .binary_field op => HasOpInfo.getRegionKind op index
   | .cf op => HasOpInfo.getRegionKind op index
   | .comb op => HasOpInfo.getRegionKind op index
   | .hw op => HasOpInfo.getRegionKind op index
@@ -164,6 +168,7 @@ def OpCode.hasSSADominance (opCode : OpCode) (index : Nat) : Bool :=
   | .rv64 op => Rv64.hasSSADominance op index
   | .riscv_regalloc op => Riscv_RegAlloc.hasSSADominance op index
   | .mod_arith op => Mod_Arith.hasSSADominance op index
+  | .binary_field op => Binary_Field.hasSSADominance op index
   | .cf op => Cf.hasSSADominance op index
   | .comb op => Comb.hasSSADominance op index
   | .hw op => HW.hasSSADominance op index
@@ -200,6 +205,7 @@ def OpCode.hasNoTerminator (opCode : OpCode) (index : Nat) : Bool :=
   | .rv64 op => HasOpInfo.hasNoTerminator op index
   | .riscv_regalloc op => HasOpInfo.hasNoTerminator op index
   | .mod_arith op => HasOpInfo.hasNoTerminator op index
+  | .binary_field op => HasOpInfo.hasNoTerminator op index
   | .cf op => HasOpInfo.hasNoTerminator op index
   | .comb op => HasOpInfo.hasNoTerminator op index
   | .hw op => HasOpInfo.hasNoTerminator op index
@@ -232,6 +238,7 @@ def OpCode.isIsolatedFromAbove (opCode : OpCode) : Bool :=
   | .rv64 op => HasOpInfo.isIsolatedFromAbove op
   | .riscv_regalloc op => HasOpInfo.isIsolatedFromAbove op
   | .mod_arith op => HasOpInfo.isIsolatedFromAbove op
+  | .binary_field op => HasOpInfo.isIsolatedFromAbove op
   | .cf op => HasOpInfo.isIsolatedFromAbove op
   | .comb op => HasOpInfo.isIsolatedFromAbove op
   | .hw op => HasOpInfo.isIsolatedFromAbove op
@@ -264,6 +271,7 @@ def OpCode.isSymbolTable (opCode : OpCode) : Bool :=
   | .rv64 op => HasOpInfo.isSymbolTable op
   | .riscv_regalloc op => HasOpInfo.isSymbolTable op
   | .mod_arith op => HasOpInfo.isSymbolTable op
+  | .binary_field op => HasOpInfo.isSymbolTable op
   | .cf op => HasOpInfo.isSymbolTable op
   | .comb op => HasOpInfo.isSymbolTable op
   | .hw op => HasOpInfo.isSymbolTable op
@@ -299,6 +307,7 @@ def OpCode.isTerminator (opCode : OpCode) : Bool :=
   | .rv64 op => HasOpInfo.isTerminator op
   | .riscv_regalloc op => HasOpInfo.isTerminator op
   | .mod_arith op => HasOpInfo.isTerminator op
+  | .binary_field op => HasOpInfo.isTerminator op
   | .cf op => HasOpInfo.isTerminator op
   | .comb op => HasOpInfo.isTerminator op
   | .hw op => HasOpInfo.isTerminator op
@@ -338,6 +347,7 @@ def OpCode.isConstantLike (opCode : OpCode) : Bool :=
   | .rv64 op => Rv64.isConstantLike op
   | .riscv_regalloc op => Riscv_RegAlloc.isConstantLike op
   | .mod_arith op => Mod_Arith.isConstantLike op
+  | .binary_field op => Binary_Field.isConstantLike op
   | .cf op => Cf.isConstantLike op
   | .comb op => Comb.isConstantLike op
   | .hw op => HW.isConstantLike op
@@ -373,6 +383,7 @@ def OpCode.propagatesPoison (opCode : OpCode) : Bool :=
   | .rv64 op => HasOpInfo.propagatesPoison op
   | .riscv_regalloc op => HasOpInfo.propagatesPoison op
   | .mod_arith op => HasOpInfo.propagatesPoison op
+  | .binary_field op => HasOpInfo.propagatesPoison op
   | .cf op => HasOpInfo.propagatesPoison op
   | .comb op => HasOpInfo.propagatesPoison op
   | .hw op => HasOpInfo.propagatesPoison op
@@ -405,6 +416,7 @@ def Properties.fromAttrDict (opCode : OpCode) (attrDict : Std.HashMap ByteArray 
   | .rv64 op => Rv64.fromAttrDict op attrDict
   | .riscv_regalloc op => Riscv_RegAlloc.fromAttrDict op attrDict
   | .mod_arith op => Mod_Arith.fromAttrDict op attrDict
+  | .binary_field op => Binary_Field.fromAttrDict op attrDict
   | .cf op => Cf.fromAttrDict op attrDict
   | .comb op => Comb.fromAttrDict op attrDict
   | .hw op => HW.fromAttrDict op attrDict
@@ -441,6 +453,7 @@ def Properties.toAttrDict
   | .rv64 op, props => Rv64.toAttrDict op props
   | .riscv_regalloc op, props => Riscv_RegAlloc.toAttrDict op props
   | .mod_arith op, props => Mod_Arith.toAttrDict op props
+  | .binary_field op, props => Binary_Field.toAttrDict op props
   | .cf op, props => Cf.toAttrDict op props
   | .comb op, props => Comb.toAttrDict op props
   | .hw op, props => HW.toAttrDict op props
@@ -480,6 +493,7 @@ def OpCode.symbolInterface? (opCode : OpCode) : Option (SymbolOpInterface (_prop
   | .rv64 op => HasOpInfo.symbolInterface? op
   | .riscv_regalloc op => HasOpInfo.symbolInterface? op
   | .mod_arith op => HasOpInfo.symbolInterface? op
+  | .binary_field op => HasOpInfo.symbolInterface? op
   | .cf op => HasOpInfo.symbolInterface? op
   | .comb op => HasOpInfo.symbolInterface? op
   | .hw op => HasOpInfo.symbolInterface? op
@@ -512,6 +526,7 @@ def OpCode.functionInterface? (opCode : OpCode) : Option (FunctionOpInterface (_
   | .rv64 op => HasOpInfo.functionInterface? op
   | .riscv_regalloc op => HasOpInfo.functionInterface? op
   | .mod_arith op => HasOpInfo.functionInterface? op
+  | .binary_field op => HasOpInfo.functionInterface? op
   | .cf op => HasOpInfo.functionInterface? op
   | .comb op => HasOpInfo.functionInterface? op
   | .hw op => HasOpInfo.functionInterface? op
@@ -559,6 +574,7 @@ def OpCode.branchOpInterface?
   | .rv64 op => HasOpInfo.branchOpInterface? op
   | .riscv_regalloc op => HasOpInfo.branchOpInterface? op
   | .mod_arith op => HasOpInfo.branchOpInterface? op
+  | .binary_field op => HasOpInfo.branchOpInterface? op
   | .cf op => HasOpInfo.branchOpInterface? op
   | .comb op => HasOpInfo.branchOpInterface? op
   | .hw op => HasOpInfo.branchOpInterface? op
@@ -592,6 +608,7 @@ def OpCode.callOpInterface?
   | .rv64 op => HasOpInfo.callOpInterface? op
   | .riscv_regalloc op => HasOpInfo.callOpInterface? op
   | .mod_arith op => HasOpInfo.callOpInterface? op
+  | .binary_field op => HasOpInfo.callOpInterface? op
   | .cf op => HasOpInfo.callOpInterface? op
   | .comb op => HasOpInfo.callOpInterface? op
   | .hw op => HasOpInfo.callOpInterface? op
@@ -627,6 +644,7 @@ def OpCode.unconditionalBranch? (opCode : OpCode) (props : propertiesOf opCode) 
   | .rv64 op, props => lift op props
   | .riscv_regalloc op, props => lift op props
   | .mod_arith op, props => lift op props
+  | .binary_field op, props => lift op props
   | .cf op, props => lift op props
   | .comb op, props => lift op props
   | .hw op, props => lift op props
@@ -665,6 +683,7 @@ def OpCode.verifyLocalInvariants (opCode : OpCode) (op : OperationPtr)
   | .test .test => pure ()
   | .llvm opType => Llvm.verifyLocalInvariants opType op ctx opIn
   | .mod_arith opType => Mod_Arith.verifyLocalInvariants opType op ctx opIn
+  | .binary_field opType => Binary_Field.verifyLocalInvariants opType op ctx opIn
   | .riscv opType => Riscv.verifyLocalInvariants opType op ctx opIn
   | .riscv_cf opType =>
     Riscv_Cf.verifyLocalInvariants OpCode.functionInterface? opType op ctx opIn
@@ -697,6 +716,7 @@ def OpCode.isCommutative (opCode : OpCode) : Bool :=
   | .rv64 op => HasOpInfo.isCommutative op
   | .riscv_regalloc op => HasOpInfo.isCommutative op
   | .mod_arith op => HasOpInfo.isCommutative op
+  | .binary_field op => HasOpInfo.isCommutative op
   | .cf op => HasOpInfo.isCommutative op
   | .comb op => HasOpInfo.isCommutative op
   | .hw op => HasOpInfo.isCommutative op
@@ -759,6 +779,7 @@ def OpCode.materializeConstant (opCode : OpCode) (value : RuntimeValue)
     -- Listed rather than folded into a catch-all so that adding a dialect
     -- fails to compile until it decides how, or whether, to materialize.
     | .riscv_cf _ | .riscv_stack _ | .rv64 _ | .riscv_regalloc _ | .gmir_riscv _ | .cf _
+    | .binary_field _
     | .builtin _
     | .verif _
     | .func _ | .datapath _ | .pdl _ | .test _ | .cir _ | .io _ | .include _

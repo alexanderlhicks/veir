@@ -1,5 +1,6 @@
 module
 
+public import Veir.Dialects.BinaryField.Monotonicity
 public import Veir.Interpreter.Lemmas
 public import Veir.Interpreter.CTreePrimitiveRefinement
 
@@ -41,6 +42,7 @@ info: 'Veir.OpCode.interpretCTree_monotone_of_opCode' depends on axioms: [propex
  CTree.Sim,
  Classical.choice,
  Quot.sound,
+ CTree.Sim.ub,
  Veir.OpCode.interpretCTree_monotone_assumed]
 -/
 #guard_msgs in
