@@ -13,7 +13,7 @@
 // 508 mod 251 = 6. With pow2-width it wraps around to 65532 in i16, and 65532 mod 251 = 21.
 // The runs use veir-interpret --ctree, because only the CTree interpreter runs func.call.
 // The canonicalize pass folds 0 + 251 in the lowering, which shortens the CTree runs. All three
-// runs execute only under lit -Dctree=1.
+// runs execute only when lit is given the ctree parameter, as in lit -Dctree=1.
 
 "builtin.module"() ({
   "func.func"() <{sym_name = "neg", function_type = (!mod_arith.int<251 : i8>) -> !mod_arith.int<251 : i8>}> ({
