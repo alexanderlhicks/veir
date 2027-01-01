@@ -82,6 +82,17 @@ example := constant_lowering (q := 251) (w := 8) (s := 16) (by decide) (by decid
 -- sum 250 + 250 = 500 does not fit `i8`, and the truncation with `nuw` gives poison.
 #guard (addLowered false 250 1).toNat? == some 251
 #guard addLowered false 250 250 == .poison
+-- `add_lowering_none` fails without `hqw`. At `w = s = 3`, `m = 4` and `q = 9`, 4 + 4 is 8. The
+-- source truncates 8 to 0 in `i3`. The lowering computes 8 in `i4`, and its truncation to `i3`
+-- with `nuw` gives poison.
+#guard (ModArith.add 9 (.val 4#3) (.val 4#3)).toNat? == some 0
+#guard let four := unpack (.val 4#3) 4 (by omega)
+  pack (LLVM.Int.add four four) 3 (by omega) == .poison
+-- `add_lowering_none` fails without `hws`. At `w = 8`, `s = 4` and `m = 9`, the storage integer
+-- of 100 is 100 mod 16 = 4, and the lowering gives 4 + 0 = 4. The source gives 100.
+#guard (ModArith.add 251 (.val 100#8) (.val 0#8)).toNat? == some 100
+#guard (pack (LLVM.Int.add (unpack (.val 4#4) 9 (by omega)) (unpack (.val 0#4) 9 (by omega))) 4
+    (by omega)).toNat? == some 4
 -- `sub_lowering_none` fails without `hhi` and without `hlo`. For `a = b` the lowering gives
 -- `q`, not 0. For `b = a + q + 4` the wrapped difference 508 does not fit `i8`. The two
 -- hypotheses give `0 < q`, so `hq` has no case of its own.
@@ -99,19 +110,26 @@ example := constant_lowering (q := 251) (w := 8) (s := 16) (by decide) (by decid
 #guard let six := unpack (.val 6#3) 3 (by omega)
   (pack (LLVM.Int.urem (LLVM.Int.sub (LLVM.Int.add six (LLVM.Int.constant 3 7))
     (unpack (.val 0#3) 3 (by omega))) (LLVM.Int.constant 3 7)) 3 (by omega)).toNat? == some 5
--- `sub_lowering_full` fails without `hqw`. At `w = s = 3`, `m = 4` and `q = 9`, 0 - 1 is 8
--- modulo 9. The source truncates 8 to 0 in `i3`. The lowering computes 8 in `i4`, and its
--- truncation to `i3` with `nuw` gives poison.
+-- `sub_lowering_full` and `sub_lowering_none` fail without `hqw`. At `w = s = 3`, `m = 4` and
+-- `q = 9`, 0 - 1 is 8 modulo 9. The source truncates 8 to 0 in `i3`. Both lowerings compute 8 in
+-- `i4`, and the truncation to `i3` with `nuw` gives poison.
 #guard (ModArith.sub 9 (.val 0#3) (.val 1#3)).toNat? == some 0
 #guard let difference := LLVM.Int.sub (LLVM.Int.add (unpack (.val 0#3) 4 (by omega))
     (LLVM.Int.constant 4 9)) (unpack (.val 1#3) 4 (by omega))
-  pack (LLVM.Int.urem difference (LLVM.Int.constant 4 9)) 3 (by omega) == .poison
+  pack (LLVM.Int.urem difference (LLVM.Int.constant 4 9)) 3 (by omega) == .poison &&
+    pack difference 3 (by omega) == .poison
 -- `sub_lowering_full` fails without `hws`. At `w = 8`, `s = 4` and `m = 9`, the storage integer
 -- of 100 is 100 mod 16 = 4, and (4 + 251 - 0) mod 251 = 4. Modulo 251 the source gives 100.
 #guard (ModArith.sub 251 (.val 100#8) (.val 0#8)).toNat? == some 100
 #guard let difference := LLVM.Int.sub (LLVM.Int.add (unpack (.val 4#4) 9 (by omega))
     (LLVM.Int.constant 9 251)) (unpack (.val 0#4) 9 (by omega))
   (pack (LLVM.Int.urem difference (LLVM.Int.constant 9 251)) 4 (by omega)).toNat? == some 4
+-- `sub_lowering_none` fails without `hws`. With the same widths, the storage integers of 100 and
+-- 101 are 4 and 5. The lowering computes 4 + 251 - 5 = 250, and its truncation to `i4` with `nuw`
+-- gives poison. Modulo 251 the source gives 250.
+#guard (ModArith.sub 251 (.val 100#8) (.val 101#8)).toNat? == some 250
+#guard pack (LLVM.Int.sub (LLVM.Int.add (unpack (.val 4#4) 9 (by omega))
+    (LLVM.Int.constant 9 251)) (unpack (.val 5#4) 9 (by omega))) 4 (by omega) == .poison
 -- The divisor conjunct of the theorems with full reduction fails without `hq`, and without the
 -- bound `q < 2 ^ m` that `hqw` and `hwm` give: 512 = 2 ^ 9 wraps around to 0 in `i9`.
 #guard LLVM.Int.isUnsignedDivisionUB (LLVM.Int.constant 9 0)

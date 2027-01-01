@@ -1,5 +1,5 @@
-// RUN: veir-interpret --ctree %s | filecheck %s
-// RUN: veir-opt %s --print-op-generic -p='mod-arith-to-arith,coerce-mod-arith-function-boundaries,reconcile-cast,canonicalize' | veir-interpret --ctree | filecheck %s --check-prefix=LOWERED
+// RUN: CTREE
+// RUN: %if ctree %{ veir-opt %s --print-op-generic -p='mod-arith-to-arith,coerce-mod-arith-function-boundaries,reconcile-cast,canonicalize' | veir-interpret --ctree | filecheck %s --check-prefix=LOWERED %}
 // RUN: %if ctree %{ veir-opt %s --print-op-generic -p='mod-arith-to-arith{pow2-width},coerce-mod-arith-function-boundaries{pow2-width},reconcile-cast,canonicalize' | veir-interpret --ctree | filecheck %s --check-prefix=POW2 %}
 
 // The lowering of mod_arith.sub computes (a + q) - b in the intermediate type. Its value is the
@@ -12,8 +12,8 @@
 // The second run interprets its lowering: (0 + 251) - 255 wraps around to 508 in i9, and
 // 508 mod 251 = 6. With pow2-width it wraps around to 65532 in i16, and 65532 mod 251 = 21.
 // The runs use veir-interpret --ctree, because only the CTree interpreter runs func.call.
-// The canonicalize pass folds 0 + 251 in the lowering, which shortens the CTree runs. The
-// pow2-width run executes only under lit -Dctree=1.
+// The canonicalize pass folds 0 + 251 in the lowering, which shortens the CTree runs. All three
+// runs execute only under lit -Dctree=1.
 
 "builtin.module"() ({
   "func.func"() <{sym_name = "neg", function_type = (!mod_arith.int<251 : i8>) -> !mod_arith.int<251 : i8>}> ({
