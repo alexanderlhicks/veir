@@ -3,14 +3,17 @@ module
 public import Veir.IR.Simp
 public import Veir.IR.OpInfo
 public import Veir.Verifier.Basic
+public import Veir.Dialects.BinaryField.Properties
 meta import Veir.Meta.OpCode
 
 /-!
 # The `binary_field` dialect
 
-The operation `add` on the elements of a type `!binary_field.elem<n, f>`, the ring
-`GF(2)[x]/(x^n + f)`. `add` takes two elements of one type and returns an element of that type.
-This file defines the opcode, its flags and its verifier, which rejects a type of degree 0.
+The operations on the elements of a type `!binary_field.elem<n, f>`, the ring
+`GF(2)[x]/(x^n + f)`. `constant` has no operands, and its `value` of type `i<n>` holds the
+coefficients of an element. `add` takes two elements of one type and returns an element of that
+type. This file defines the opcodes, their flags and their verifier, which rejects a type of
+degree 0.
 -/
 
 namespace Veir
@@ -22,11 +25,14 @@ public section
 inductive Binary_Field where
 /-- Two operands and one result, all of one binary-field type. -/
 | add
+/-- No operands and one result of a binary-field type. The `value` property holds the element. -/
+| constant
 deriving Inhabited, Repr, Hashable, DecidableEq
 
 @[expose, implicit_reducible, single_eq, properties_of]
 def Binary_Field.propertiesOf (op : Binary_Field) : Type :=
 match op with
+| .constant => BinaryFieldConstantProperties
 | .add => Unit
 
 @[single_eq]
@@ -34,13 +40,17 @@ def Binary_Field.fromAttrDict
     (op : Binary_Field) (attrDict : Std.HashMap ByteArray Attribute) :
     Except String (Binary_Field.propertiesOf op) :=
   match op with
+  | .constant => BinaryFieldConstantProperties.fromAttrDict attrDict
   | .add => expectNoProperties "binary_field.add" attrDict
 
 @[single_eq]
 def Binary_Field.toAttrDict
-    (op : Binary_Field) (_props : Binary_Field.propertiesOf op) :
+    (op : Binary_Field) (props : Binary_Field.propertiesOf op) :
     Std.HashMap ByteArray Attribute :=
   match op with
+  | .constant =>
+    (Std.HashMap.emptyWithCapacity 1).insert
+      "value".toUTF8 (Attribute.integerAttr props.value)
   | .add => Std.HashMap.emptyWithCapacity 0
 
 @[get_effects]
@@ -51,7 +61,10 @@ def Binary_Field.getEffects
 @[single_eq]
 def Binary_Field.isCommutative : Binary_Field → Bool
   | .add => true
+  | .constant => false
 
+-- `constant` is not constant-like because interpreting it fails, and `canonicalize` must not
+-- hoist it into code that runs.
 def Binary_Field.isConstantLike (_op : Binary_Field) : Bool :=
   false
 
@@ -92,6 +105,39 @@ def OperationPtr.verifyBinaryFieldBinOp {OpInfo : Type} [IsOpCode OpInfo]
     s!"{instrName}: Expected result type to match operand type"
 
 /--
+Whether `value` is normalized for the signless integer type `i<degree>` of a positive `degree`.
+The normalized values of `i1` are 0 and 1. For a wider type, they are at least
+`-2 ^ (degree - 1)` and below `2 ^ (degree - 1)`. The function shifts `value` and does not
+compute `2 ^ degree`. It therefore also runs at a degree whose power of two is too large to
+compute.
+-/
+def Binary_Field.isNormalizedValue (degree : Nat) (value : Int) : Bool :=
+  -- `high` is `value / 2 ^ (degree - 1)` rounded down. Thus `high = 0` means
+  -- `0 ≤ value < 2 ^ (degree - 1)`, and `high = -1` means `-2 ^ (degree - 1) ≤ value < 0`.
+  -- For `i1`, `high = 1` means `value = 1`.
+  let high := value >>> (degree - 1)
+  high = 0 || high = if degree = 1 then 1 else -1
+
+/--
+Verify `binary_field.constant`. The operation has no operands, regions or successors, and one
+result of a binary-field type of positive degree `n`. Its `value` has type `i<n>` and is
+normalized.
+-/
+def OperationPtr.verifyBinaryFieldConstantOp {OpInfo : Type} [IsOpCode OpInfo]
+    [HasDialect OpInfo Binary_Field] (op : OperationPtr) (ctx : WfIRContext OpInfo)
+    (opIn : op.InBounds ctx.raw) : Except String PUnit := do
+  op.verifyPlainOpCounts ctx opIn 0 1
+  let instrName := String.fromUTF8! (IsOpCode.name (op.getOpType ctx.raw opIn))
+  let type ← ((op.getResult 0).getType! ctx.raw).verifyBinaryFieldType
+    s!"{instrName}: Expected result to have BinaryFieldType"
+  let value := (op.getProperties! ctx.raw Binary_Field.constant).value
+  let valueType := IntegerType.signless type.degree
+  if value.type ≠ valueType then
+    throw s!"{instrName}: Expected 'value' to have type {valueType}, but found {value.type} instead"
+  unless Binary_Field.isNormalizedValue type.degree value.value do
+    throw s!"{instrName}: value {value.value} is not normalized for {valueType}"
+
+/--
 Verify the local invariants of a `binary_field` operation in any operation-info type containing
 the `binary_field` dialect.
 -/
@@ -101,6 +147,7 @@ def Binary_Field.verifyLocalInvariants {OpInfo : Type} [IsOpCode OpInfo]
     (ctx : WfIRContext OpInfo) (opIn : op.InBounds ctx.raw) : Except String PUnit :=
   match opType with
   | .add => op.verifyBinaryFieldBinOp ctx opIn
+  | .constant => op.verifyBinaryFieldConstantOp ctx opIn
 
 instance : HasOpInfo Binary_Field where
   verifyLocalInvariants := Binary_Field.verifyLocalInvariants
