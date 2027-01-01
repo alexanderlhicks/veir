@@ -176,6 +176,14 @@ theorem toNat?_constant_of_lt {w value : Nat} (h : value < 2 ^ w) :
     (constant w value).toNat? = some value := by
   simp [constant, toNat?, Nat.mod_eq_of_lt h]
 
+/-! ## Unsigned division by a constant -/
+
+/-- A constant `0 < value < 2 ^ w` is a divisor without undefined behavior. -/
+@[simp, grind =]
+theorem isUnsignedDivisionUB_constant_of_pos_of_lt {w value : Nat} (hpos : 0 < value)
+    (h : value < 2 ^ w) : isUnsignedDivisionUB (constant w value) = false := by
+  grind [isUnsignedDivisionUB, constant]
+
 /-! ## Refinement by the gMIR operations
 
 Cases where, after the lowering from LLVM to gMIR, gMIR does not run the same `Data.LLVM.Int` operation

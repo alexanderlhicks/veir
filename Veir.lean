@@ -21,6 +21,7 @@ import Veir.Dialects.FoldCorrectness
 import Veir.Interfaces.ControlFlowInterfaces
 import Veir.Passes.ArithToLLVM.Proofs
 import Veir.Passes.Canonicalize.Proofs
+import Veir.Passes.ModArithToArith.Proofs
 import Veir.Passes.RISCVCombines.Proofs
 import Veir.Passes.LLVMToGMIR.Proofs
 import Veir.Benchmarks
