@@ -87,8 +87,10 @@ def Binary_Field.isCommutative : Binary_Field → Bool
   | .add | .mul => true
   | .constant | .inv | .pow | .square => false
 
-def Binary_Field.isConstantLike (_op : Binary_Field) : Bool :=
-  false
+@[single_eq]
+def Binary_Field.isConstantLike : Binary_Field → Bool
+  | .constant => true
+  | .add | .inv | .mul | .pow | .square => false
 
 def Binary_Field.hasSSADominance (_op : Binary_Field) (_index : Nat) : Bool :=
   true

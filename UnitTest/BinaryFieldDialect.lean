@@ -25,6 +25,9 @@ namespace Veir
 #guard OpCode.getEffects (.binary_field .square) (default : Unit) == .none
 #guard OpCode.isCommutative (.binary_field .add)
 #guard OpCode.isCommutative (.binary_field .mul)
+-- `constant` is constant-like, and `add` is not.
+#guard OpCode.isConstantLike (.binary_field .constant)
+#guard !OpCode.isConstantLike (.binary_field .add)
 
 /-! ## Properties -/
 
