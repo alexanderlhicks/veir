@@ -7,8 +7,8 @@ import Veir.Interpreter.Evaluate
 # Tests of the `binary_field` dialect
 
 The flags of the operations, the `exponent` property of `pow`, the interpreter on `constant`, and
-the axioms of the instances of the opcodes. The verifier check that the value of a constant is
-normalized for its width.
+the axioms of the instances of the opcodes. The verifier checks that the value of a constant is
+normalized for its width and that its degree is at most 16777215.
 -/
 
 namespace Veir
@@ -112,7 +112,12 @@ def verifyBinaryFieldConstant (width : Nat) (value : Int) : Except String Unit :
     if valid then .ok ()
     else .error s!"binary_field.constant: value {value} is not normalized for i{width}"
 
--- The verifier does not compute `2 ^ width`, which panics at this width.
-#guard ([0, 1, -1] : List Int).all (verifyBinaryFieldConstant 100000000000 · == .ok ())
+-- The verifier accepts a constant of degree 16777215. It rejects the degrees 16777216, 2^32 and
+-- 10^11 with the full message, and does not compute `2 ^ width`, which panics at 2^32 and 10^11.
+#guard ([0, 1, -1] : List Int).all (verifyBinaryFieldConstant 16777215 · == .ok ())
+#guard ([16777216, 2 ^ 32, 10 ^ 11] : List Nat).all fun width =>
+  verifyBinaryFieldConstant width 1 == .error ("binary_field.constant: Expected result to have " ++
+    "BinaryFieldType of degree at most 16777215, but found " ++
+    s!"!binary_field.elem<{width}, 0x0> instead")
 
 end Veir
