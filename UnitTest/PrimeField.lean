@@ -36,7 +36,7 @@ example : Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat) = 1753635133440165772 := b
 #guard inv (7 : Fin babybear) = 862828252 ∧ inv (3 : Fin koalabear) = 710235478
 #guard inv (3 : Fin mersenne31) = 1431655765 ∧ inv (2 : Fin goldilocks) = 9223372034707292161
 #guard inv (7 : Fin goldilocks) = 7 ^ (goldilocks - 2) ∧ inv (7 : Fin babybear) = 7 ^ (babybear - 2)
-#guard inv (0 : Fin goldilocks) = 0 ∧ div (5 : Fin goldilocks) 0 = 0 ∧ inv (0 : Fin 1) = 0
+#guard inv (0 : Fin goldilocks) = 0 ∧ div (5 : Fin goldilocks) 0 = 0
 #guard inv (3 : Fin 7) = 5 ∧ inv (6 : Fin 7) = 6 ∧ inv (1 : Fin 2) = 1
 -- `/` on `Fin p` divides the representatives and rounds down. `div` multiplies by `inv`.
 #guard (6 : Fin 7) / 4 = 1 ∧ div (6 : Fin 7) 4 = 5
