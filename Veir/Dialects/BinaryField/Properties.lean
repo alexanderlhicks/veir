@@ -30,7 +30,7 @@ def BinaryFieldConstantProperties.fromAttrDict (attrDict : Std.HashMap ByteArray
   let some attr := attrDict["value".toUTF8]?
     | throw "binary_field.constant: missing 'value' property"
   let .integerAttr intAttr := attr
-    | throw s!"binary_field.constant: expected 'value' to be an integer attribute, but got {attr}"
+    | throw "binary_field.constant: expected 'value' to be an integer attribute"
   return { value := intAttr }
 
 end
