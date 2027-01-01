@@ -2,6 +2,7 @@ module
 
 public import Veir.Data.PrimeField.Basic
 public import Veir.Data.PrimeField.Lemmas
+public import Veir.Data.PrimeField.Simp
 
 /-!
 # Prime fields

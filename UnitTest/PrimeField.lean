@@ -7,7 +7,7 @@ namespace UnitTest.PrimeField
 
 open Veir.Data Veir.Data.PrimeField
 
-/-! # `PrimeField`: known answers, laws and the `simp` and `grind` sets -/
+/-! # `PrimeField`: known answers, laws and the `simp` set `prime_field` -/
 
 -- The moduli of BabyBear, KoalaBear, Mersenne31 and Goldilocks
 abbrev babybear : Nat := 2013265921
@@ -30,7 +30,6 @@ abbrev goldilocks : Nat := 18446744069414584321
 #guard (7 : Fin goldilocks) ^ (2 ^ 64 - 1 : Nat) = 1753635133440165772
 #guard (7 : Fin goldilocks) ^ (goldilocks - 1) = 1 ∧ (0 : Fin goldilocks) ^ 0 = 1
 example : Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat) = 1753635133440165772 := by decide +kernel
-example (p : Nat) (a : Fin p) (n : Nat) : (a ^ n).val = a.val ^ n % p := by grind
 
 /-! ## `inv` and `div`: `a * inv a = 1` for `a ≠ 0` and prime `p`, `inv 0 = 0` and `div a 0 = 0` -/
 
@@ -59,7 +58,7 @@ example : ¬ IsPrime 1 ∧ ¬ IsPrime 6 := ⟨(nomatch ·.two_le), fun ⟨_, h�
 -- The power `a ^ (p - 2)` does not invert the unit 2 modulo 9.
 #guard (2 : Fin 9) ^ (9 - 2) = 2 ∧ inv (2 : Fin 9) = 5
 
-/-! ## `simp` and `grind` give each operation's representative, and `simp` proves its bound `< p` -/
+/-! ## `simp [prime_field]` gives each operation's representative and proves its bound `< p` -/
 
 section
 variable {p : Nat} [NeZero p] (x y z k : Nat) (i j : Int) (a b : Fin p)
@@ -67,56 +66,57 @@ variable {p : Nat} [NeZero p] (x y z k : Nat) (i j : Int) (a b : Fin p)
 example (hx : x < p) (hy : y < p) : ((⟨x, hx⟩ : Fin p) + ⟨y, hy⟩).val = (x + y) % p ∧
     ((⟨x, hx⟩ : Fin p) - ⟨y, hy⟩).val = (p - y + x) % p ∧
     ((⟨x, hx⟩ : Fin p) * ⟨y, hy⟩).val = x * y % p ∧ (-(⟨x, hx⟩ : Fin p)).val = (p - x) % p ∧
-    ((⟨x, hx⟩ : Fin p) ^ k).val = x ^ k % p := and_self_iff.mp ⟨by simp, by grind⟩
+    ((⟨x, hx⟩ : Fin p) ^ k).val = x ^ k % p := by simp [prime_field]
 example : (Fin.ofNat p x + Fin.ofNat p y).val < p ∧ (Fin.ofNat p x - Fin.ofNat p y).val < p ∧
-    (Fin.ofNat p x * Fin.ofNat p y).val < p ∧ (-Fin.ofNat p x).val < p ∧ (a ^ k).val < p := by simp
+    (Fin.ofNat p x * Fin.ofNat p y).val < p ∧ (-Fin.ofNat p x).val < p ∧ (a ^ k).val < p := by
+  simp [prime_field]
 
-/-! ## `simp` combines operations on casts of one kind, but `-` on `Fin.ofNat` gives `ofInt` -/
+/-! ## `simp` combines operations on `ofInt` casts, and `simp [prime_field]` those on `Fin.ofNat` -/
 
-example : (Fin.ofNat p x - Fin.ofNat p y).val = ((x - y : Int) % p).toNat := by simp
+example : (Fin.ofNat p x - Fin.ofNat p y).val = ((x - y : Int) % p).toNat := by simp [prime_field]
 -- Operands that are numerals, casts of variables and nested casts
 example : ofInt p 2 + ofInt p (-1) + ofInt p j = ofInt p (2 + -1 + j) := by simp
 example : ofInt p x * ofInt p j - ofInt p 2 = ofInt p (x * j - 2) := by simp
 example : -ofInt p (-1) = ofInt p 1 ∧ -ofInt p x = ofInt p (-x) ∧ ofInt p (i - i) = 0 := by simp
 example : Fin.ofNat p y + Fin.ofNat p 2 * Fin.ofNat p x = Fin.ofNat p (y + 2 * x) ∧
-    -Fin.ofNat p 2 = ofInt p (-2) := by simp
-example : Fin.ofNat p 3 - Fin.ofNat p 1 = ofInt p 2 ∧
-    (Fin.ofNat p x - Fin.ofNat p y) * ofInt p j = ofInt p ((x - y : Int) * j) := by simp
--- `simp` does not turn a cast into the other cast, and it moves a power out of a cast
-example : ofInt p x = Fin.ofNat p x ∧ ofInt p (-1) = -1 := by (fail_if_success simp); grind
-example : Fin.ofNat p x ^ k = Fin.ofNat p (x ^ k) ∧ ofInt p i ^ k = ofInt p (i ^ k) := by simp
--- `simp` takes the value of a cast of a power to the power modulo `p`
-example : (Fin.ofNat p (x ^ k)).val = x ^ k % p ∧ (Fin.ofNat p (2 ^ k)).val = 2 ^ k % p ∧
+    -Fin.ofNat p 2 = ofInt p (-2) := by simp [prime_field]
+example : Fin.ofNat p 3 - Fin.ofNat p 1 = ofInt p 2 ∧ (Fin.ofNat p x - Fin.ofNat p y) * ofInt p j =
+    ofInt p ((x - y : Int) * j) := by simp [prime_field]
+-- `simp [prime_field]` does not turn a cast into the other cast, and it moves a power out of a cast
+example : ofInt p x = Fin.ofNat p x ∧ ofInt p (-1) = -1 := by
+  (fail_if_success simp [prime_field]); grind [=_ ofInt_natCast]
+example : Fin.ofNat p x ^ k = Fin.ofNat p (x ^ k) ∧ ofInt p i ^ k = ofInt p (i ^ k) ∧
+    (Fin.ofNat p (x ^ k)).val = x ^ k % p ∧ (Fin.ofNat p (2 ^ k)).val = 2 ^ k % p ∧
     (ofInt p (i ^ k)).val = (i ^ k % p).toNat ∧ (Fin.ofNat p (p ^ k)).val = p ^ k % p ∧
-    (Fin.ofNat 7 (3 ^ k)).val = 3 ^ k % 7 := by simp
-example (h : x ^ k < p) : (Fin.ofNat p (x ^ k)).val = x ^ k := by simp [Nat.mod_eq_of_lt h]
+    (Fin.ofNat 7 (3 ^ k)).val = 3 ^ k % 7 := by simp [prime_field]
 #guard_msgs in
 example : (Fin.ofNat p 7 ^ (2 ^ 64 - 1 : Nat)).val = (7 % p) ^ (2 ^ 64 - 1) % p ∧
-    (ofInt p 7 ^ (2 ^ 64 - 1 : Nat)).val = (7 % (p : Int)).toNat ^ (2 ^ 64 - 1) % p := by simp
+    (ofInt p 7 ^ (2 ^ 64 - 1 : Nat)).val = (7 % (p : Int)).toNat ^ (2 ^ 64 - 1) % p := by
+  simp [prime_field]
 #guard_msgs in
 example (a b : Fin goldilocks) (ha : a = Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat))
     (hb : b = ofInt goldilocks 7 ^ (2 ^ 64 - 1 : Nat)) : a + 0 = a ∧ b + 0 = b := by simp [ha, hb]
 
-/-! ## `grind` also rewrites powers of casts and combines operations on casts of both kinds -/
+/-! ## `grind` with the lemmas as arguments rewrites powers and combines casts of both kinds -/
 
-example : (Fin.ofNat p x ^ k).val = x ^ k % p ∧ (ofInt p i ^ k).val = (i ^ k % p).toNat := by grind
-example : -Fin.ofNat p x * (Fin.ofNat p y - Fin.ofNat p x) = ofInt p (-x * (y - x)) := by grind
-example : -(ofInt p i + ofInt p j) * ofInt p i ^ k = ofInt p (-(i + j) * i ^ k) := by grind
-example : ofInt p x + Fin.ofNat p y = Fin.ofNat p (x + y) := by grind
-example : ofInt p i + Fin.ofNat p y = ofInt p (i + y) := by grind
+example : (Fin.ofNat p x ^ k).val = x ^ k % p ∧ (ofInt p i ^ k).val = (i ^ k % p).toNat ∧
+    -(ofInt p i + ofInt p j) * ofInt p i ^ k = ofInt p (-(i + j) * i ^ k) := by
+  grind [Fin.ofNat_pow, ofInt_pow, val_ofInt]
+example : -Fin.ofNat p x * (Fin.ofNat p y - Fin.ofNat p x) = ofInt p (-x * (y - x)) ∧
+    ofInt p x + Fin.ofNat p y = Fin.ofNat p (x + y) ∧ ofInt p i + Fin.ofNat p y = ofInt p (i + y) ∧
+    (Fin.ofNat p x - Fin.ofNat p y - Fin.ofNat p z).val = ((x - y - z : Int) % p).toNat ∧
+    Fin.ofNat p x - Fin.ofNat p y + Fin.ofNat p y = Fin.ofNat p x := by
+  grind [=_ ofInt_natCast, val_ofInt]
 -- `grind` identifies a cast of a numeral or of `i + 1` with the ring expression
 example : ofInt p 2 * a = 2 * a ∧ ofInt p (-3) * a = -(3 * a) ∧ ofInt p (-2) = -2 ∧
     ofInt p (i + 1) = ofInt p i + 1 ∧ Fin.ofNat p 2 * a = a + a := by grind
-example : (Fin.ofNat p x - Fin.ofNat p y - Fin.ofNat p z).val = ((x - y - z : Int) % p).toNat ∧
-    Fin.ofNat p x - Fin.ofNat p y + Fin.ofNat p y = Fin.ofNat p x := by grind
--- Core's `simp` lemma `Fin.ofNat_zero` turns `Fin.ofNat p 0` into `0`, which leaves mixed operands
-example : Fin.ofNat p x * Fin.ofNat p 0 = 0 ∧ -Fin.ofNat p 0 = 0 := by grind
 
 /-! ## `simp` and `grind` prove the laws of `inv` and `div` -/
 
 example : div a b = a * inv b ∧ inv (0 : Fin p) = 0 ∧ (inv a).val < p ∧
-    (inv a).val = ((Nat.extendedGcd a.val p).coeffA % p).toNat := by simp
-example : div a 0 = 0 ∧ (inv a).val = ((Nat.extendedGcd a.val p).coeffA % p).toNat := by grind
+    (inv a).val = ((Nat.extendedGcd a.val p).coeffA % p).toNat := by simp [prime_field]
+example : div a 0 = 0 ∧ (inv a).val = ((Nat.extendedGcd a.val p).coeffA % p).toNat := by
+  grind [val_inv]
 example [IsPrime p] (h : a * b = 1) : inv a = b := by grind
 example [IsPrime p] : inv (inv a) = a := by grind
 example [IsPrime p] (h : a ≠ 0) : a * inv a = 1 := by simp [h]

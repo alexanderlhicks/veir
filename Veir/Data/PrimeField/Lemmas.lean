@@ -1,30 +1,19 @@
 module
 
 public import Veir.Data.PrimeField.Basic
+public import Veir.Data.PrimeField.Simp
 import all Veir.Data.PrimeField.Basic
 
 /-!
 # Laws of the prime-field operations on `Fin p`
 
 For `p ≠ 0`, Lean core gives `Fin p` instances of `Lean.Grind.CommRing` and `Lean.Grind.IsCharP`,
-and the power lemmas `Fin.pow_zero`, `Fin.pow_succ` and `Fin.val_pow`. This file tags core's
-equations `Fin.val_add`, `val_sub`, `val_mul` and `val_neg'` for `simp` and `grind`, and core's
-`simp` lemma `Fin.val_pow` for `grind`. It makes `Fin.is_lt` a `simp↓` lemma, so `simp` proves
-`a.val < n` before it rewrites `a.val`. The file then proves the laws of `inv` and `div`.
+and the power lemmas `Fin.pow_zero`, `Fin.pow_succ` and `Fin.val_pow`. This file proves the laws of
+`ofInt`, `inv` and `div`.
 
-On `Fin.ofNat` and `ofInt` terms, `simp` combines a sum, difference, product or negation of casts of
-one kind into one cast. The exception is `-` on `Fin.ofNat` terms, which gives an `ofInt` term.
-`simp` does not combine a cast that another lemma or simproc rewrites first, such as
-`Fin.ofNat 7 2`, which becomes `2`, or `ofInt p 0`, which becomes `0`.
-
-A power moves out of a cast, so the lemmas on casts never make `simp` form a `Nat` power such as
-`7 ^ (2 ^ 64 - 1)`. Before that, `simp↓` lemmas take `(Fin.ofNat p (x ^ k)).val` to `x ^ k % p`
-and `(ofInt p (i ^ k)).val` to `(i ^ k % p).toNat`. So `simp [h]` does not rewrite such a cast
-inside `.val` by a hypothesis `h`. `grind` uses the power equations from left to right.
-
-Core's `Fin.val_pow` forms a `Nat` power from the value of a power, also inside the value of a
-sum or another operation by the `simp` tags of this file. The kernel can then reject a `simp` proof
-for a large numeral exponent.
+The `simp` set `prime_field` holds core's `Fin.val_add`, `Fin.val_sub`, `Fin.val_mul`,
+`Fin.val_neg'` and `Fin.is_lt`, and the lemmas of this file tagged `prime_field`. Use it as
+`simp [prime_field]`, and pass the lemmas to `grind`, for example `grind [ofInt_pow, val_ofInt]`.
 -/
 
 public section
@@ -35,23 +24,22 @@ namespace Fin
 
 variable {n : Nat} [NeZero n]
 
-attribute [simp, grind =] val_add val_sub val_mul Fin.val_neg'
-attribute [grind =] val_pow
-attribute [simp↓] is_lt
+attribute [prime_field] val_add val_sub val_mul Fin.val_neg'
+attribute [prime_field↓] is_lt
 
-@[simp, grind =]
+@[prime_field]
 theorem ofNat_add_ofNat (x y : Nat) : Fin.ofNat n x + Fin.ofNat n y = Fin.ofNat n (x + y) := by
   simp [Fin.ext_iff, val_add]
 
-@[simp, grind =]
+@[prime_field]
 theorem ofNat_mul_ofNat (x y : Nat) : Fin.ofNat n x * Fin.ofNat n y = Fin.ofNat n (x * y) := by
   simp [Fin.ext_iff, val_mul, Nat.mul_mod]
 
-@[simp ←, grind =]
+@[prime_field ←]
 theorem ofNat_pow (x k : Nat) : Fin.ofNat n x ^ k = Fin.ofNat n (x ^ k) := by
   simp [Fin.ext_iff, Nat.pow_mod]
 
-@[simp↓]
+@[prime_field↓]
 theorem val_ofNat_pow (x k : Nat) : (Fin.ofNat n (x ^ k)).val = x ^ k % n := rfl
 
 end Fin
@@ -79,14 +67,13 @@ open Fin.IntCast in
 @[grind =]
 theorem ofInt_eq_intCast (i : Int) : ofInt p i = (i : Fin p) := by rfl
 
-@[simp, grind =]
+@[prime_field]
 theorem val_ofInt (i : Int) : (ofInt p i).val = (i % p).toNat := by
   rw [ofInt_eq_intCast, Lean.Grind.Fin.val_intCast]
 
 @[simp, grind =]
-theorem ofInt_zero : ofInt p 0 = 0 := by simp [Fin.ext_iff]
+theorem ofInt_zero : ofInt p 0 = 0 := by simp [Fin.ext_iff, val_ofInt]
 
-@[grind =_]
 theorem ofInt_natCast (n : Nat) : ofInt p n = Fin.ofNat p n := by grind
 
 @[simp, grind =]
@@ -105,18 +92,18 @@ theorem ofInt_mul_ofInt (i j : Int) : ofInt p i * ofInt p j = ofInt p (i * j) :=
 theorem neg_ofInt (i : Int) : -ofInt p i = ofInt p (-i) := by
   simp only [ofInt_eq_intCast, Ring.intCast_neg]
 
-@[simp ←, grind =]
+@[prime_field ←]
 theorem ofInt_pow (i : Int) (k : Nat) : ofInt p i ^ k = ofInt p (i ^ k) := by
   simp only [ofInt_eq_intCast, Ring.intCast_pow]
 
-@[simp↓]
+@[prime_field↓]
 theorem val_ofInt_pow (i : Int) (k : Nat) : (ofInt p (i ^ k)).val = (i ^ k % p).toNat := val_ofInt _
 
-@[simp, grind =]
+@[prime_field]
 theorem ofNat_sub_ofNat (x y : Nat) : Fin.ofNat p x - Fin.ofNat p y = ofInt p (x - y) := by
   rw [← ofInt_natCast, ← ofInt_natCast, ofInt_sub_ofInt]
 
-@[simp, grind =]
+@[prime_field]
 theorem neg_ofNat (x : Nat) : -Fin.ofNat p x = ofInt p (-x) := by rw [← ofInt_natCast, neg_ofInt]
 
 /-! # Inverse and division -/
@@ -129,7 +116,7 @@ theorem inv_zero : inv (0 : Fin p) = 0 := by simp [inv, ofInt, Fin.intCast]
 #guard_msgs in
 #print axioms inv_zero
 
-@[simp, grind =]
+@[prime_field]
 theorem val_inv (a : Fin p) : (inv a).val = ((Nat.extendedGcd a.val p).coeffA % p).toNat := by
   rw [inv, val_ofInt]
 
