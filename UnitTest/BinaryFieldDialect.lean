@@ -64,7 +64,7 @@ def verifyBinaryFieldConstant (width : Nat) (value : Int) : Except String Unit :
   ctx.verify moduleOp
 
 -- The normalized values of `i<width>` are 0 and 1 for `i1` and the signed range for a wider
--- type. The verifier accepts the bounds and rejects their neighbours with the full message.
+-- type. The verifier accepts the bounds and rejects their neighbors with the full message.
 #guard ([(1, -1, false), (1, 2, false), (8, 128, false), (8, -129, false), (8, 256, false),
     (64, -2 ^ 63 - 1, false), (64, 2 ^ 63, false), (1, 0, true), (1, 1, true), (8, -128, true),
     (8, 127, true), (64, -2 ^ 63, true), (64, 2 ^ 63 - 1, true)] : List (Nat × Int × Bool)).all
