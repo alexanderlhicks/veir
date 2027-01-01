@@ -1,6 +1,6 @@
 module
 
-public import Veir.Dialects.BinaryField.OpInfo
+public import Veir.Interpreter.Basic
 import all Veir.Dialects.BinaryField.OpInfo
 import all Veir.Dialects.BinaryField.Properties
 import all Veir.IR.Attribute
@@ -11,12 +11,17 @@ import all Veir.IR.Attribute
 The normalization check in the verifier of `binary_field.constant` agrees with
 `IntegerAttr.isNormalized` at every positive degree. Reading the attribute dictionary of the
 properties of `binary_field.pow` returns those properties. The attribute of the `exponent`
-property is normalized for its type `ui64` at every exponent.
+property is normalized for its type `ui64` at every exponent. The interpreter lemma gives the
+result of `binary_field.constant`.
 -/
 
 public section
 
+open Veir.Data
+
 namespace Veir
+
+/-! ## Verifier -/
 
 /--
 For a positive `degree`, `Binary_Field.isNormalizedValue degree value` holds exactly when the
@@ -71,6 +76,35 @@ Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms BinaryFieldPowProperties.isNormalized_exponentAttr
+
+/-! ## Interpreter -/
+
+variable {type : BinaryFieldType} {operands : Array RuntimeValue} {blockOperands : Array BlockPtr}
+  {mem : MemoryState} {layout : DataLayout}
+
+/- The simp set evaluates the interpreter and reads the result type, which the statements keep in
+the form `TypeAttr.of`. -/
+attribute [local simp] interpretOp' Binary_Field.interpretOp' Binary_Field.result?
+  TypeAttr.of_def Attribute.of_def IsAttr.inject
+attribute [-simp] Attribute.binaryFieldType_eq_of
+
+/--
+`binary_field.constant` returns the element whose coefficients are the low bits of its `value` in
+two's complement.
+-/
+theorem interpretOp'_binary_field_constant (properties : BinaryFieldConstantProperties) :
+    interpretOp' (.binary_field .constant) properties #[.of BinaryFieldType type] operands
+        blockOperands mem layout =
+      .ok (#[.int type.degree (LLVM.Int.constant type.degree properties.value.value)], mem,
+        none) := by
+  simp
+
+/--
+info: 'Veir.interpretOp'_binary_field_constant' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interpretOp'_binary_field_constant
 
 end Veir
 

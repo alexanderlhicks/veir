@@ -1,12 +1,14 @@
 import Veir.Dialects.ResultsConform
 import Veir.Dialects.Monotonicity
 import Veir.Verifier
+import Veir.Interpreter.Evaluate
 
 /-!
 # Tests of the `binary_field` dialect
 
-The flags of the operations, the `exponent` property of `pow` and the axioms of the instances of
-the opcodes. The verifier check that the value of a constant is normalized for its width.
+The flags of the operations, the `exponent` property of `pow`, the interpreter on `constant`, and
+the axioms of the instances of the opcodes. The verifier check that the value of a constant is
+normalized for its width.
 -/
 
 namespace Veir
@@ -37,6 +39,23 @@ namespace Veir
     | .ok props => props.exponent.toNat == exponent && props.exponentAttr.value == exponent
     | .error _ => false
 
+/-! ## Interpreter -/
+
+-- `foldEvaluate` runs `constant` on one binary-field result type `!binary_field.elem<n, f>` and
+-- returns one integer of bitwidth `n`, the low `n` bits of the `value` in two's complement. It
+-- fails on a result type that is not a binary-field type, on no result type and on two result
+-- types.
+#guard match foldEvaluate (.binary_field .constant)
+    (⟨⟨-1, .signless 8⟩⟩ : BinaryFieldConstantProperties) #[BinaryFieldType.mk 8 0x1b#8] #[] with
+  | .ok results => results == #[.int 8 (.val 0xff#8)]
+  | _ => false
+#guard (foldEvaluate (.binary_field .constant) (⟨⟨1, .signless 8⟩⟩ : BinaryFieldConstantProperties)
+  #[IntegerType.signless 8] #[]).isFail
+#guard (foldEvaluate (.binary_field .constant) (⟨⟨1, .signless 8⟩⟩ : BinaryFieldConstantProperties)
+  #[] #[]).isFail
+#guard (foldEvaluate (.binary_field .constant) (⟨⟨1, .signless 8⟩⟩ : BinaryFieldConstantProperties)
+  #[BinaryFieldType.mk 8 0x1b#8, BinaryFieldType.mk 8 0x1b#8] #[]).isFail
+
 /-! ## Axioms -/
 
 -- The `ResultsConform` and `InterpretOp'Monotone` instances of the opcodes depend only on the
@@ -60,7 +79,7 @@ theorem binary_field_interpretCTreeMonotone_not_assumed (op : Binary_Field) :
 
 /--
 info: 'Veir.binary_field_interpretCTreeMonotone_not_assumed' depends on axioms: [propext,
-CTree.Sim, Classical.choice, Quot.sound, CTree.Sim.ub]
+CTree.Sim, Classical.choice, Quot.sound, CTree.Sim.ret, CTree.Sim.ub]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms binary_field_interpretCTreeMonotone_not_assumed

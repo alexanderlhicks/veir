@@ -4,6 +4,8 @@ public import Veir.IR.Simp
 public import Veir.IR.OpInfo
 public import Veir.Verifier.Basic
 public import Veir.Dialects.BinaryField.Properties
+public import Veir.Interpreter.RuntimeValue.Basic
+public import Veir.Interpreter.Interp
 meta import Veir.Meta.OpCode
 
 /-!
@@ -11,11 +13,15 @@ meta import Veir.Meta.OpCode
 
 The operations on the elements of a type `!binary_field.elem<n, f>`, the ring
 `GF(2)[x]/(x^n + f)`. `constant` has no operands, and its `value` of type `i<n>` holds the
-coefficients of an element. `add` and `mul` take two elements of one type, and `square`, `inv`
-and `pow` take one element. Each of these five operations returns an element of the type of its
-operands. `pow` has an `exponent` of type `ui64`. This file defines the opcodes, their flags and
-their verifier, which rejects a type of degree 0.
+coefficients of the element that it returns. `add` and `mul` take two elements of one type, and
+`square`, `inv` and `pow` take one element. Each of these five operations returns an element of
+the type of its operands. `pow` has an `exponent` of type `ui64`. This file defines the opcodes,
+their flags, their verifier and their interpreter. The verifier rejects a type of degree 0. A
+runtime value of the type is an integer of bitwidth `n` whose bit `i` is the coefficient of
+`x^i`, or poison. The interpreter has an arm for `constant` and fails on the other operations.
 -/
+
+open Veir.Data
 
 namespace Veir
 
@@ -81,8 +87,6 @@ def Binary_Field.isCommutative : Binary_Field → Bool
   | .add | .mul => true
   | .constant | .inv | .pow | .square => false
 
--- `constant` is not constant-like because interpreting it fails, and `canonicalize` must not
--- hoist it into code that runs.
 def Binary_Field.isConstantLike (_op : Binary_Field) : Bool :=
   false
 
@@ -180,6 +184,32 @@ def Binary_Field.verifyLocalInvariants {OpInfo : Type} [IsOpCode OpInfo]
   | .add | .mul => op.verifyBinaryFieldBinOp ctx opIn
   | .inv | .pow | .square => op.verifyBinaryFieldUnOp ctx opIn
   | .constant => op.verifyBinaryFieldConstantOp ctx opIn
+
+/--
+The result of a `binary_field` operation on the elements of `type`, or `none` if the operation
+fails. `constant` is the element whose coefficients are the low bits of its `value`. Every other
+operation fails.
+-/
+private def Binary_Field.result? (opType : Binary_Field) (properties : propertiesOf opType)
+    (type : BinaryFieldType) (_operands : Array RuntimeValue) : Option (LLVM.Int type.degree) :=
+  match opType with
+  | .constant => some (LLVM.Int.constant type.degree properties.value.value)
+  | .add | .inv | .mul | .pow | .square => none
+
+/--
+Interpret a `binary_field` operation on the elements of its result type
+`!binary_field.elem<n, f>`. The operation fails unless it has exactly one result type, a
+binary-field type. `constant` returns one integer of bitwidth `n`, the low `n` bits of its `value`
+in two's complement. Every other operation fails.
+-/
+@[single_eq]
+def Binary_Field.interpretOp' (opType : Binary_Field) (properties : propertiesOf opType)
+    (resultTypes : Array TypeAttr) (operands : Array RuntimeValue)
+    (_blockOperands : Array BlockPtr) :
+    Interp (Array RuntimeValue × Option ControlFlowAction) := do
+  let [⟨.binaryFieldType type, _⟩] := resultTypes.toList | none
+  let result ← Binary_Field.result? opType properties type operands
+  return (#[.int type.degree result], none)
 
 instance : HasOpInfo Binary_Field where
   verifyLocalInvariants := Binary_Field.verifyLocalInvariants
