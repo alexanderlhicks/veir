@@ -93,9 +93,6 @@ example : Fin.ofNat p x ^ k = Fin.ofNat p (x ^ k) ∧ ofInt p i ^ k = ofInt p (i
 example : (Fin.ofNat p 7 ^ (2 ^ 64 - 1 : Nat)).val = (7 % p) ^ (2 ^ 64 - 1) % p ∧
     (ofInt p 7 ^ (2 ^ 64 - 1 : Nat)).val = (7 % (p : Int)).toNat ^ (2 ^ 64 - 1) % p := by
   simp [prime_field]
-#guard_msgs in
-example (a b : Fin goldilocks) (ha : a = Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat))
-    (hb : b = ofInt goldilocks 7 ^ (2 ^ 64 - 1 : Nat)) : a + 0 = a ∧ b + 0 = b := by simp [ha, hb]
 
 /-! ## `grind` with the lemmas as arguments rewrites powers and combines casts of both kinds -/
 
@@ -123,6 +120,14 @@ example [IsPrime p] (h : a ≠ 0) : a * inv a = 1 := by simp [h]
 end
 -- With `IsPrime p` alone, the low-priority instance `IsPrime.neZero` supplies `NeZero p`
 example {p : Nat} [IsPrime p] (a b : Fin p) (h : b ≠ 0) : div a b * b = a := by grind
+
+/-! ## Without `prime_field`, `simp` does not rewrite the value or a cast of these large powers -/
+
+example : let x := (-(Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat))).val; x + 0 = x := by simp
+example : let x := (Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat) + 1).val; x + 0 = x := by simp
+#guard_msgs in
+example (a b : Fin goldilocks) (ha : a = Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat))
+    (hb : b = ofInt goldilocks 7 ^ (2 ^ 64 - 1 : Nat)) : a + 0 = a ∧ b + 0 = b := by simp [ha, hb]
 
 /-! ## In-build axiom guards of the headlines that live in core: the ring instance and power laws -/
 
