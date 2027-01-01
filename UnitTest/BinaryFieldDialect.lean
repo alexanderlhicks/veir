@@ -5,19 +5,37 @@ import Veir.Verifier
 /-!
 # Tests of the `binary_field` dialect
 
-The flags of the operations and the axioms of the instances of their opcodes. The verifier check
-that the value of a constant is normalized for its width.
+The flags of the operations, the `exponent` property of `pow` and the axioms of the instances of
+the opcodes. The verifier check that the value of a constant is normalized for its width.
 -/
 
 namespace Veir
 
 /-! ## Flags -/
 
--- Neither operation has a memory effect, and `add` is commutative.
+-- No operation has a memory effect, and `add` and `mul` are commutative.
 #guard OpCode.getEffects (.binary_field .add) (default : Unit) == .none
 #guard OpCode.getEffects (.binary_field .constant) (default : BinaryFieldConstantProperties)
   == .none
+#guard OpCode.getEffects (.binary_field .inv) (default : Unit) == .none
+#guard OpCode.getEffects (.binary_field .mul) (default : Unit) == .none
+#guard OpCode.getEffects (.binary_field .pow) (default : BinaryFieldPowProperties) == .none
+#guard OpCode.getEffects (.binary_field .square) (default : Unit) == .none
 #guard OpCode.isCommutative (.binary_field .add)
+#guard OpCode.isCommutative (.binary_field .mul)
+
+/-! ## Properties -/
+
+-- The values `2 ^ 64` and `-1` are not normalized for `ui64`, and no text input gives them to
+-- `fromAttrDict`. The `exponent` of `pow` is the value of its attribute modulo `2 ^ 64`, and
+-- `exponentAttr` holds that exponent as a natural number.
+#guard ([(2 ^ 64, 0), (-1, 2 ^ 64 - 1)] : List (Int × Nat)).all
+  fun (value, exponent) =>
+    let attrDict := (Std.HashMap.emptyWithCapacity 1).insert "exponent".toUTF8
+      (Attribute.integerAttr ⟨value, IntegerType.unsigned 64⟩)
+    match BinaryFieldPowProperties.fromAttrDict attrDict with
+    | .ok props => props.exponent.toNat == exponent && props.exponentAttr.value == exponent
+    | .error _ => false
 
 /-! ## Axioms -/
 

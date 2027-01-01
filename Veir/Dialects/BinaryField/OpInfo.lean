@@ -11,9 +11,10 @@ meta import Veir.Meta.OpCode
 
 The operations on the elements of a type `!binary_field.elem<n, f>`, the ring
 `GF(2)[x]/(x^n + f)`. `constant` has no operands, and its `value` of type `i<n>` holds the
-coefficients of an element. `add` takes two elements of one type and returns an element of that
-type. This file defines the opcodes, their flags and their verifier, which rejects a type of
-degree 0.
+coefficients of an element. `add` and `mul` take two elements of one type, and `square`, `inv`
+and `pow` take one element. Each of these five operations returns an element of the type of its
+operands. `pow` has an `exponent` of type `ui64`. This file defines the opcodes, their flags and
+their verifier, which rejects a type of degree 0.
 -/
 
 namespace Veir
@@ -27,13 +28,23 @@ inductive Binary_Field where
 | add
 /-- No operands and one result of a binary-field type. The `value` property holds the element. -/
 | constant
+/-- One operand and one result of one binary-field type. -/
+| inv
+/-- Two operands and one result, all of one binary-field type. -/
+| mul
+/-- One operand and one result of one binary-field type. The `exponent` property holds the
+exponent. -/
+| pow
+/-- One operand and one result of one binary-field type. -/
+| square
 deriving Inhabited, Repr, Hashable, DecidableEq
 
 @[expose, implicit_reducible, single_eq, properties_of]
 def Binary_Field.propertiesOf (op : Binary_Field) : Type :=
 match op with
 | .constant => BinaryFieldConstantProperties
-| .add => Unit
+| .pow => BinaryFieldPowProperties
+| .add | .inv | .mul | .square => Unit
 
 @[single_eq]
 def Binary_Field.fromAttrDict
@@ -41,7 +52,11 @@ def Binary_Field.fromAttrDict
     Except String (Binary_Field.propertiesOf op) :=
   match op with
   | .constant => BinaryFieldConstantProperties.fromAttrDict attrDict
+  | .pow => BinaryFieldPowProperties.fromAttrDict attrDict
   | .add => expectNoProperties "binary_field.add" attrDict
+  | .inv => expectNoProperties "binary_field.inv" attrDict
+  | .mul => expectNoProperties "binary_field.mul" attrDict
+  | .square => expectNoProperties "binary_field.square" attrDict
 
 @[single_eq]
 def Binary_Field.toAttrDict
@@ -51,7 +66,10 @@ def Binary_Field.toAttrDict
   | .constant =>
     (Std.HashMap.emptyWithCapacity 1).insert
       "value".toUTF8 (Attribute.integerAttr props.value)
-  | .add => Std.HashMap.emptyWithCapacity 0
+  | .pow =>
+    (Std.HashMap.emptyWithCapacity 1).insert
+      "exponent".toUTF8 (Attribute.integerAttr props.exponentAttr)
+  | .add | .inv | .mul | .square => Std.HashMap.emptyWithCapacity 0
 
 @[get_effects]
 def Binary_Field.getEffects
@@ -60,8 +78,8 @@ def Binary_Field.getEffects
 
 @[single_eq]
 def Binary_Field.isCommutative : Binary_Field → Bool
-  | .add => true
-  | .constant => false
+  | .add | .mul => true
+  | .constant | .inv | .pow | .square => false
 
 -- `constant` is not constant-like because interpreting it fails, and `canonicalize` must not
 -- hoist it into code that runs.
@@ -90,8 +108,8 @@ def TypeAttr.verifyBinaryFieldType (ty : TypeAttr) (msg : String) :
     pure type
   | type => throw s!"{msg}, but found {type} instead"
 
-/-- Verify `binary_field.add`: two operands and one result, all of one binary-field type of
-positive degree, and no regions or successors. -/
+/-- Verify an operation with two operands: two operands and one result, all of one binary-field
+type of positive degree, and no regions or successors. -/
 def OperationPtr.verifyBinaryFieldBinOp {OpInfo : Type} [IsOpCode OpInfo]
     (op : OperationPtr) (ctx : WfIRContext OpInfo)
     (opIn : op.InBounds ctx.raw) : Except String PUnit := do
@@ -101,6 +119,19 @@ def OperationPtr.verifyBinaryFieldBinOp {OpInfo : Type} [IsOpCode OpInfo]
     s!"{instrName}: Expected operands to have the same type"
   let _ ← operandType.verifyBinaryFieldType
     s!"{instrName}: Expected operands to have BinaryFieldType"
+  op.verifyResultTypeMatches ctx operandType
+    s!"{instrName}: Expected result type to match operand type"
+
+/-- Verify an operation with one operand: one operand and one result of one binary-field type of
+positive degree, and no regions or successors. -/
+def OperationPtr.verifyBinaryFieldUnOp {OpInfo : Type} [IsOpCode OpInfo]
+    (op : OperationPtr) (ctx : WfIRContext OpInfo)
+    (opIn : op.InBounds ctx.raw) : Except String PUnit := do
+  op.verifyPlainOpCounts ctx opIn 1 1
+  let instrName := String.fromUTF8! (IsOpCode.name (op.getOpType ctx.raw opIn))
+  let operandType := (op.getOperand! ctx.raw 0).getType! ctx.raw
+  let _ ← operandType.verifyBinaryFieldType
+    s!"{instrName}: Expected operand to have BinaryFieldType"
   op.verifyResultTypeMatches ctx operandType
     s!"{instrName}: Expected result type to match operand type"
 
@@ -146,7 +177,8 @@ def Binary_Field.verifyLocalInvariants {OpInfo : Type} [IsOpCode OpInfo]
     [HasDialect OpInfo Binary_Field] (opType : Binary_Field) (op : OperationPtr)
     (ctx : WfIRContext OpInfo) (opIn : op.InBounds ctx.raw) : Except String PUnit :=
   match opType with
-  | .add => op.verifyBinaryFieldBinOp ctx opIn
+  | .add | .mul => op.verifyBinaryFieldBinOp ctx opIn
+  | .inv | .pow | .square => op.verifyBinaryFieldUnOp ctx opIn
   | .constant => op.verifyBinaryFieldConstantOp ctx opIn
 
 instance : HasOpInfo Binary_Field where
