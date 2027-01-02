@@ -13,7 +13,8 @@ namespace Veir.Data
 
 /-- `IsPrime p` states that `p` is a prime number: `p` is at least 2 and has no divisor but 1 and
 `p`. It states primality itself, so any proof of primality discharges it. The `Decidable` instance
-below decides it by trial division. -/
+below decides it by trial division, and `IsPrime.of_pocklington` proves it from a witness and prime
+factors of `p - 1`. -/
 class IsPrime (p : Nat) : Prop where
   /-- A prime number is at least 2. -/
   two_le : 2 ≤ p
@@ -74,7 +75,8 @@ theorem isPrime_iff_noDivisor {p : Nat} : IsPrime p ↔ 2 ≤ p ∧ IsPrime.noDi
 
 /-- Decides `IsPrime p` by the trial division `noDivisor p 2 p`, which takes at most about `√p`
 steps. That is fewer than `2 ^ 16` steps for a 31-bit prime and fewer than `2 ^ 32` for a 64-bit
-prime. -/
+prime. `IsPrime.of_pocklington` takes one modular power for `p - 1` and one for each entry of its
+list of primes. -/
 instance (p : Nat) : Decidable (IsPrime p) := decidable_of_iff _ isPrime_iff_noDivisor.symm
 
 namespace PrimeField
