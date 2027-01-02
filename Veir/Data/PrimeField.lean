@@ -11,8 +11,8 @@ An integer modulo `p` is a value of `Fin p`: its canonical representative in `[0
 For `p ≠ 0`, Lean core makes `Fin p` a commutative ring of characteristic `p` for `grind`. For a
 prime `p`, every nonzero `a : Fin p` satisfies `a * PrimeField.inv a = 1`. No operation takes a
 primality proof, so a modulus that is read at run time needs only a proof of `p ≠ 0`.
-The class `IsPrime p` states that `p` is at least 2 and has no divisor but 1 and `p`, so any proof
-of primality discharges it.
+The class `IsPrime p` states that `p` is at least 2 and has no divisor but 1 and `p`. Its
+`Decidable` instance decides it by trial division in at most about `√p` steps.
 
 | Operation | Term |
 |---|---|

@@ -7,7 +7,7 @@ namespace UnitTest.PrimeField
 
 open Veir.Data Veir.Data.PrimeField
 
-/-! # `PrimeField`: known answers, laws and the `simp` set `prime_field` -/
+/-! # `PrimeField`: known answers, laws, primality proofs and the `simp` set `prime_field` -/
 
 -- The moduli of BabyBear, KoalaBear, Mersenne31 and Goldilocks
 abbrev babybear : Nat := 2013265921
@@ -41,6 +41,13 @@ example : Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat) = 1753635133440165772 := b
 -- `/` on `Fin p` divides the representatives and rounds down. `div` multiplies by `inv`.
 #guard (6 : Fin 7) / 4 = 1 ∧ div (6 : Fin 7) 4 = 5
 example : inv (7 : Fin goldilocks) = 2635249152773512046 := by decide +kernel
+
+/-! ## Trial division decides `IsPrime`: 2 and 7 are prime, 0, 1, 6, 9 and `1009 * 1013` are not -/
+
+example : IsPrime 2 ∧ IsPrime 7 ∧ ¬ IsPrime 0 ∧ ¬ IsPrime 1 ∧ ¬ IsPrime 6 ∧ ¬ IsPrime 9 := by decide
+example : ¬ IsPrime (1009 * 1013) := by decide +kernel
+-- `#guard` evaluates the instance in compiled code: Mersenne31 is prime, `1009 * 1013` is not
+#guard decide (IsPrime mersenne31) && !decide (IsPrime (1009 * 1013))
 
 /-! ## A proof of `IsPrime 7` lets `mul_inv_cancel` apply in `Fin 7`, and 1 and 6 are not prime -/
 
