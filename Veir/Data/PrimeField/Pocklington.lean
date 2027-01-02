@@ -12,8 +12,8 @@ which computes a modular power by repeated squaring: one power for `p - 1` and o
 of `qs`.
 
 The proof has two steps. `IsPrime.exists_mem_dvd_of_dvd_prod` shows that if `c ≠ 1` divides a
-product of primes, one of those primes divides `c`. `IsPrime.prod_lt_of_dvd_of_ne_one` shows that
-every divisor of `p` other than 1 exceeds `F`, so `p` is not a product of two such divisors.
+product of primes, one of those primes divides `c`. From it, a private lemma shows that every
+divisor of `p` other than 1 exceeds `F`, so `p` is not a product of two such divisors.
 -/
 
 public section
@@ -38,8 +38,8 @@ theorem exists_mem_dvd_of_dvd_prod {qs : List Nat} (hq : ∀ q ∈ qs, IsPrime q
 `a ^ (p - 1) % p = 1`, and let `a ^ ((p - 1) / q) % p - 1` be coprime to `p` for each `q` in `qs`.
 Then every divisor `e ≠ 1` of `p` exceeds `F`: modulo `e`, the powers of `a ^ r` are `F` distinct
 units. -/
-theorem prod_lt_of_dvd_of_ne_one {p a r e : Nat} {qs : List Nat} (hp : p = qs.prod * r + 1)
-    (hq : ∀ q ∈ qs, IsPrime q) (ha : Nat.powMod a (p - 1) p = 1)
+private theorem prod_lt_of_dvd_of_ne_one {p a r e : Nat} {qs : List Nat}
+    (hp : p = qs.prod * r + 1) (hq : ∀ q ∈ qs, IsPrime q) (ha : Nat.powMod a (p - 1) p = 1)
     (hg : ∀ q ∈ qs, Nat.Coprime (Nat.powMod a ((p - 1) / q) p - 1) p) (he : e ∣ p)
     (he1 : e ≠ 1) : qs.prod < e := by
   have : NeZero e := ⟨by rintro rfl; omega⟩
