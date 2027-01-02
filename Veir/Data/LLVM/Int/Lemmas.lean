@@ -169,6 +169,33 @@ theorem abs_isRefinedBy_abs_false {w : Nat} (x : Data.LLVM.Int w) (is_int_min_po
     x.abs is_int_min_poison ⊒ x.abs false := by
   grind
 
+/-! ## map₂ -/
+
+@[simp, grind =]
+theorem map₂_val {w₁ w₂ w₃ : Nat} (f : BitVec w₁ → BitVec w₂ → BitVec w₃) (x : BitVec w₁)
+    (y : BitVec w₂) : map₂ f (val x) (val y) = val (f x y) := by
+  rfl
+
+@[simp, grind =]
+theorem poison_map₂ {w₁ w₂ w₃ : Nat} (f : BitVec w₁ → BitVec w₂ → BitVec w₃) (y : Int w₂) :
+    map₂ f poison y = poison := by
+  rfl
+
+@[simp, grind =]
+theorem map₂_poison {w₁ w₂ w₃ : Nat} (f : BitVec w₁ → BitVec w₂ → BitVec w₃) (x : Int w₁) :
+    map₂ f x poison = poison := by
+  cases x <;> rfl
+
+/-- `map₂` of a commutative function does not depend on the order of the integers. -/
+theorem map₂_comm {w w' : Nat} {f : BitVec w → BitVec w → BitVec w'} (hf : ∀ x y, f x y = f y x)
+    (x y : Int w) : map₂ f x y = map₂ f y x := by
+  cases x <;> cases y <;> simp [hf]
+
+/-- `map₂` of two refined integers is refined. -/
+theorem map₂_isRefinedBy_map₂ {w₁ w₂ w₃ : Nat} (f : BitVec w₁ → BitVec w₂ → BitVec w₃)
+    {x x' : Int w₁} {y y' : Int w₂} (hx : x ⊒ x') (hy : y ⊒ y') : map₂ f x y ⊒ map₂ f x' y' := by
+  grind [isRefinedBy, cases Int]
+
 /-! ## Unsigned value of a constant -/
 
 @[simp, grind =]
