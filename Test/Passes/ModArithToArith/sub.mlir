@@ -37,17 +37,19 @@
 // BARRETT-NEXT:   [[QADD:%.*]] = "arith.constant"() <{"value" = 7 : i33}> : () -> i33
 // BARRETT-NEXT:   [[AQ:%.*]] = "arith.addi"([[E0]], [[QADD]]) : (i33, i33) -> i33
 // BARRETT-NEXT:   [[DIFF:%.*]] = "arith.subi"([[AQ]], [[E1]]) : (i33, i33) -> i33
-// BARRETT-NEXT:   [[Q:%.*]] = "arith.constant"() <{"value" = 7 : i33}> : () -> i33
-// BARRETT-NEXT:   [[MU:%.*]] = "arith.constant"() <{"value" = 9 : i33}> : () -> i33
-// BARRETT-NEXT:   [[SHIFT:%.*]] = "arith.constant"() <{"value" = 6 : i33}> : () -> i33
-// BARRETT-NEXT:   [[PRODUCT:%.*]] = "arith.muli"([[DIFF]], [[MU]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i33, i33) -> i33
-// BARRETT-NEXT:   [[REDUCED:%.*]] = "arith.shrui"([[PRODUCT]], [[SHIFT]]) : (i33, i33) -> i33
-// BARRETT-NEXT:   [[REDUCED_Q:%.*]] = "arith.muli"([[REDUCED]], [[Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i33, i33) -> i33
-// BARRETT-NEXT:   [[REM:%.*]] = "arith.subi"([[DIFF]], [[REDUCED_Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i33, i33) -> i33
-// BARRETT-NEXT:   [[GE:%.*]] = "arith.cmpi"([[REM]], [[Q]]) <{"predicate" = 9 : i64}> : (i33, i33) -> i1
-// BARRETT-NEXT:   [[REM_Q:%.*]] = "arith.subi"([[REM]], [[Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i33, i33) -> i33
-// BARRETT-NEXT:   [[SELECT:%.*]] = "arith.select"([[GE]], [[REM_Q]], [[REM]]) : (i1, i33, i33) -> i33
-// BARRETT-NEXT:   [[T:%.*]] = "arith.trunci"([[SELECT]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i33) -> i32
+// BARRETT-NEXT:   [[DIFF_WIDE:%.*]] = "arith.extui"([[DIFF]]) : (i33) -> i64
+// BARRETT-NEXT:   [[Q:%.*]] = "arith.constant"() <{"value" = 7 : i64}> : () -> i64
+// BARRETT-NEXT:   [[MU:%.*]] = "arith.constant"() <{"value" = 1227133513 : i64}> : () -> i64
+// BARRETT-NEXT:   [[SHIFT:%.*]] = "arith.constant"() <{"value" = 33 : i64}> : () -> i64
+// BARRETT-NEXT:   [[PRODUCT:%.*]] = "arith.muli"([[DIFF_WIDE]], [[MU]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i64, i64) -> i64
+// BARRETT-NEXT:   [[REDUCED:%.*]] = "arith.shrui"([[PRODUCT]], [[SHIFT]]) : (i64, i64) -> i64
+// BARRETT-NEXT:   [[REDUCED_Q:%.*]] = "arith.muli"([[REDUCED]], [[Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i64, i64) -> i64
+// BARRETT-NEXT:   [[REM:%.*]] = "arith.subi"([[DIFF_WIDE]], [[REDUCED_Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i64, i64) -> i64
+// BARRETT-NEXT:   [[GE:%.*]] = "arith.cmpi"([[REM]], [[Q]]) <{"predicate" = 9 : i64}> : (i64, i64) -> i1
+// BARRETT-NEXT:   [[REM_Q:%.*]] = "arith.subi"([[REM]], [[Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i64, i64) -> i64
+// BARRETT-NEXT:   [[SELECT:%.*]] = "arith.select"([[GE]], [[REM_Q]], [[REM]]) : (i1, i64, i64) -> i64
+// BARRETT-NEXT:   [[NARROW:%.*]] = "arith.trunci"([[SELECT]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i64) -> i33
+// BARRETT-NEXT:   [[T:%.*]] = "arith.trunci"([[NARROW]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i33) -> i32
 // BARRETT-NEXT:   [[RES:%.*]] = "builtin.unrealized_conversion_cast"([[T]]) : (i32) -> !mod_arith.int<7 : i32>
 // BARRETT-NEXT:   "func.return"([[RES]]) : (!mod_arith.int<7 : i32>) -> ()
 
@@ -73,16 +75,18 @@
 // BARRETT_POW2-NEXT:   [[QADD:%.*]] = "arith.constant"() <{"value" = 7 : i64}> : () -> i64
 // BARRETT_POW2-NEXT:   [[AQ:%.*]] = "arith.addi"([[E0]], [[QADD]]) : (i64, i64) -> i64
 // BARRETT_POW2-NEXT:   [[DIFF:%.*]] = "arith.subi"([[AQ]], [[E1]]) : (i64, i64) -> i64
-// BARRETT_POW2-NEXT:   [[Q:%.*]] = "arith.constant"() <{"value" = 7 : i64}> : () -> i64
-// BARRETT_POW2-NEXT:   [[MU:%.*]] = "arith.constant"() <{"value" = 9 : i64}> : () -> i64
-// BARRETT_POW2-NEXT:   [[SHIFT:%.*]] = "arith.constant"() <{"value" = 6 : i64}> : () -> i64
-// BARRETT_POW2-NEXT:   [[PRODUCT:%.*]] = "arith.muli"([[DIFF]], [[MU]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i64, i64) -> i64
-// BARRETT_POW2-NEXT:   [[REDUCED:%.*]] = "arith.shrui"([[PRODUCT]], [[SHIFT]]) : (i64, i64) -> i64
-// BARRETT_POW2-NEXT:   [[REDUCED_Q:%.*]] = "arith.muli"([[REDUCED]], [[Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i64, i64) -> i64
-// BARRETT_POW2-NEXT:   [[REM:%.*]] = "arith.subi"([[DIFF]], [[REDUCED_Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i64, i64) -> i64
-// BARRETT_POW2-NEXT:   [[GE:%.*]] = "arith.cmpi"([[REM]], [[Q]]) <{"predicate" = 9 : i64}> : (i64, i64) -> i1
-// BARRETT_POW2-NEXT:   [[REM_Q:%.*]] = "arith.subi"([[REM]], [[Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i64, i64) -> i64
-// BARRETT_POW2-NEXT:   [[SELECT:%.*]] = "arith.select"([[GE]], [[REM_Q]], [[REM]]) : (i1, i64, i64) -> i64
-// BARRETT_POW2-NEXT:   [[T:%.*]] = "arith.trunci"([[SELECT]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i64) -> i32
+// BARRETT_POW2-NEXT:   [[DIFF_WIDE:%.*]] = "arith.extui"([[DIFF]]) : (i64) -> i128
+// BARRETT_POW2-NEXT:   [[Q:%.*]] = "arith.constant"() <{"value" = 7 : i128}> : () -> i128
+// BARRETT_POW2-NEXT:   [[MU:%.*]] = "arith.constant"() <{"value" = 2635249153387078802 : i128}> : () -> i128
+// BARRETT_POW2-NEXT:   [[SHIFT:%.*]] = "arith.constant"() <{"value" = 64 : i128}> : () -> i128
+// BARRETT_POW2-NEXT:   [[PRODUCT:%.*]] = "arith.muli"([[DIFF_WIDE]], [[MU]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i128, i128) -> i128
+// BARRETT_POW2-NEXT:   [[REDUCED:%.*]] = "arith.shrui"([[PRODUCT]], [[SHIFT]]) : (i128, i128) -> i128
+// BARRETT_POW2-NEXT:   [[REDUCED_Q:%.*]] = "arith.muli"([[REDUCED]], [[Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i128, i128) -> i128
+// BARRETT_POW2-NEXT:   [[REM:%.*]] = "arith.subi"([[DIFF_WIDE]], [[REDUCED_Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i128, i128) -> i128
+// BARRETT_POW2-NEXT:   [[GE:%.*]] = "arith.cmpi"([[REM]], [[Q]]) <{"predicate" = 9 : i64}> : (i128, i128) -> i1
+// BARRETT_POW2-NEXT:   [[REM_Q:%.*]] = "arith.subi"([[REM]], [[Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i128, i128) -> i128
+// BARRETT_POW2-NEXT:   [[SELECT:%.*]] = "arith.select"([[GE]], [[REM_Q]], [[REM]]) : (i1, i128, i128) -> i128
+// BARRETT_POW2-NEXT:   [[NARROW:%.*]] = "arith.trunci"([[SELECT]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i128) -> i64
+// BARRETT_POW2-NEXT:   [[T:%.*]] = "arith.trunci"([[NARROW]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i64) -> i32
 // BARRETT_POW2-NEXT:   [[RES:%.*]] = "builtin.unrealized_conversion_cast"([[T]]) : (i32) -> !mod_arith.int<7 : i32>
 // BARRETT_POW2-NEXT:   "func.return"([[RES]]) : (!mod_arith.int<7 : i32>) -> ()
