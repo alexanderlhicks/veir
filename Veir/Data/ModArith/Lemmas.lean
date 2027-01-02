@@ -9,9 +9,9 @@ public section
 /-!
 # Lemmas about the `mod_arith` semantics
 
-The equations of `add` and `sub` on a poison operand, and their unsigned values on two values.
-The value lemmas take a modulus `0 < n < 2 ^ w`, the condition that the verifier checks for a
-`mod_arith` type. The values they give are not poison and are below `n`. The value lemma of `sub`
+The equations of `add`, `sub` and `mul` on a poison operand, and their unsigned values on two
+values. The value lemmas take a modulus `0 < n < 2 ^ w`, the condition that the verifier checks for
+a `mod_arith` type. The values they give are not poison and are below `n`. The value lemma of `sub`
 gives `(a + n - b) % n` in the natural numbers, and takes `b ≤ a + n` for this subtraction.
 -/
 
@@ -57,6 +57,23 @@ theorem toNat?_sub_val (hn : 0 < n) (hnw : n < 2 ^ w) (a b : BitVec w)
     congr 1
     omega
   simp only [sub, LLVM.Int.toNat?, h]
+  exact LLVM.Int.toNat?_constant_of_lt (by omega)
+
+/-! ## mul -/
+
+@[simp, grind =]
+theorem poison_mul (x : LLVM.Int w) : mul modulus .poison x = .poison := by
+  simp [mul, LLVM.Int.toNat?]
+
+@[simp, grind =]
+theorem mul_poison (x : LLVM.Int w) : mul modulus x .poison = .poison := by
+  cases x <;> simp [mul, LLVM.Int.toNat?]
+
+/-- `mul` of two values has the unsigned value `(a * b) % n`. -/
+theorem toNat?_mul_val (hn : 0 < n) (hnw : n < 2 ^ w) (a b : BitVec w) :
+    (mul (n : Int) (.val a) (.val b)).toNat? = some ((a.toNat * b.toNat) % n) := by
+  have := Nat.mod_lt (a.toNat * b.toNat) hn
+  simp only [mul, LLVM.Int.toNat?, ← Int.natCast_mul, ← Int.natCast_emod]
   exact LLVM.Int.toNat?_constant_of_lt (by omega)
 
 end Veir.Data.ModArith

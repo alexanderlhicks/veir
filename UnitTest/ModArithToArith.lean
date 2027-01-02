@@ -4,7 +4,8 @@ import Veir.Passes.ModArithToArith.Proofs
 /-!
 # Tests of the `mod_arith` semantics and of the `mod_arith` to `arith` lowering theorems
 
-Most lowering tests use `!mod_arith.int<251 : i8>`, computed in `i9` by the identity legalization.
+Most lowering tests use `!mod_arith.int<251 : i8>`. The identity legalization computes `add` and
+`sub` in `i9`, and `mul` in `i16`.
 -/
 
 namespace UnitTest.ModArithToArith
@@ -13,14 +14,14 @@ open Veir.Data Veir.ModArithToArith
 
 /-! ## Poison operands -/
 
--- `add`, `sub` and `mul` give poison if an operand is poison. `simp` proves it for `add` and
--- `sub` with their equations.
+-- `add`, `sub` and `mul` give poison if an operand is poison. `simp` proves it with their
+-- equations.
 example (x : LLVM.Int 8) : ModArith.add 251 .poison x = .poison := by simp
 example (x : LLVM.Int 8) : ModArith.add 251 x .poison = .poison := by simp
 example (x : LLVM.Int 8) : ModArith.sub 251 .poison x = .poison := by simp
 example (x : LLVM.Int 8) : ModArith.sub 251 x .poison = .poison := by simp
-example (x : LLVM.Int 8) : ModArith.mul 251 .poison x = .poison := by cases x <;> rfl
-example (x : LLVM.Int 8) : ModArith.mul 251 x .poison = .poison := by cases x <;> rfl
+example (x : LLVM.Int 8) : ModArith.mul 251 .poison x = .poison := by simp
+example (x : LLVM.Int 8) : ModArith.mul 251 x .poison = .poison := by simp
 
 /-! ## Lowered terms -/
 
@@ -37,10 +38,15 @@ def subLowered (reduce : Bool) (a b : BitVec 8) : LLVM.Int 8 :=
   pack (if reduce then LLVM.Int.urem difference (LLVM.Int.constant 9 251) else difference) 8
     (by omega)
 
+/-- The lowered term of `mul_lowering_full` (`reduce`) and `mul_lowering_none`. -/
+def mulLowered (reduce : Bool) (a b : BitVec 8) : LLVM.Int 8 :=
+  let product := LLVM.Int.mul (unpack (.val a) 16 (by omega)) (unpack (.val b) 16 (by omega))
+  pack (if reduce then LLVM.Int.urem product (LLVM.Int.constant 16 251) else product) 8 (by omega)
+
 -- The hypotheses of each theorem hold for `q = 251` and `w = 8`. The `add` and `sub` theorems take
--- `s = 8` and `m = 9`, and `constant_lowering` takes `s = 16`. The terms above are the lowered
--- terms of the `add` and `sub` theorems. A subtrahend below 251 gives `hlo`, and with `a < b` it
--- gives `hhi`.
+-- `s = 8` and `m = 9`, the `mul` theorems take `s = 8` and `m = 16`, and `constant_lowering` takes
+-- `s = 16`. The terms above are the lowered terms of the `add`, `sub` and `mul` theorems. A
+-- subtrahend below 251 gives `hlo`, and with `a < b` it gives `hhi`.
 example (a b : BitVec 8) :
     (ModArith.add 251 (.val a) (.val b)).toNat? = (addLowered true a b).toNat? :=
   have ⟨_, hvalue⟩ :=
@@ -57,6 +63,14 @@ example (a b : BitVec 8) (hb : b.toNat < 251) :
 example (a b : BitVec 8) (hab : a.toNat < b.toNat) (hb : b.toNat < 251) :
     (ModArith.sub 251 (.val a) (.val b)).toNat? = (subLowered false a b).toNat? :=
   sub_lowering_none (by decide) (by decide) (by decide) (by decide) a b (by omega) (by omega)
+example (a b : BitVec 8) :
+    (ModArith.mul 251 (.val a) (.val b)).toNat? = (mulLowered true a b).toNat? :=
+  have ⟨_, hvalue⟩ :=
+    mul_lowering_full (by decide) (by decide) (by decide) (by decide) (by decide) a b
+  hvalue
+example (a b : BitVec 8) (hhi : a.toNat * b.toNat < (251 : Int)) :
+    (ModArith.mul 251 (.val a) (.val b)).toNat? = (mulLowered false a b).toNat? :=
+  mul_lowering_none (by decide) (by decide) (by decide) (by decide) a b hhi
 example := constant_lowering (q := 251) (w := 8) (s := 16) (by decide) (by decide) (by decide) 255
 
 /-! ## Boundary values -/
@@ -67,6 +81,13 @@ example := constant_lowering (q := 251) (w := 8) (s := 16) (by decide) (by decid
 -- `sub_lowering_full` covers every subtrahend up to the boundary `b = a + q` of `hlo`.
 -- Without reduction, 0 - 1 gives 250, at the bound `q - 1` of `hhi`.
 #guard (subLowered false 0 1).toNat? == some 250
+-- `mul_lowering_full` has no hypothesis on the operands. Its boundary case takes the operands 255,
+-- near `2 ^ w` and above `q`. The product 255 * 255 = 65025 needs all 16 bits, and
+-- 65025 mod 251 = 16. Without reduction, 2 * 125 gives 250, at the bound `q - 1` of `hhi`, and
+-- 0 * 255 gives 0.
+#guard (mulLowered true 255 255).toNat? == some 16
+#guard (mulLowered false 2 125).toNat? == some 250
+#guard (mulLowered false 0 255).toNat? == some 0
 
 /-! ## Hypotheses that the theorems need -/
 
@@ -130,6 +151,44 @@ example := constant_lowering (q := 251) (w := 8) (s := 16) (by decide) (by decid
 #guard (ModArith.sub 251 (.val 100#8) (.val 101#8)).toNat? == some 250
 #guard pack (LLVM.Int.sub (LLVM.Int.add (unpack (.val 4#4) 9 (by omega))
     (LLVM.Int.constant 9 251)) (unpack (.val 5#4) 9 (by omega))) 4 (by omega) == .poison
+-- `mul_lowering_none` fails without `hhi`. At `a * b = q` the lowering gives `q`, not 0. The
+-- product 2 * 126 = 252 is above `q` and fits `i8`. The product 16 * 16 = 256 does not fit `i8`,
+-- and the truncation with `nuw` gives poison. `hhi` gives `0 < q`, so `hq` has no case of its
+-- own.
+#guard (ModArith.mul 251 (.val 251#8) (.val 1#8)).toNat? == some 0
+#guard (mulLowered false 251 1).toNat? == some 251
+#guard (mulLowered false 2 126).toNat? == some 252
+#guard mulLowered false 16 16 == .poison
+-- `mul_lowering_full` fails without `hwm`. At `w = s = 3`, `m = 5` and `q = 7`, the product
+-- 6 * 6 = 36 wraps around to 4 in `i5`, and 4 mod 7 = 4. Modulo 7 the source gives 1. The width
+-- `m = 4` of `add` and `sub` gives the same values.
+#guard (ModArith.mul 7 (.val 6#3) (.val 6#3)).toNat? == some 1
+#guard [4, 5].all fun m => if h : 3 ≤ m then
+    let six := unpack (.val 6#3) m h
+    (pack (LLVM.Int.urem (LLVM.Int.mul six six) (LLVM.Int.constant m 7)) 3 h).toNat? == some 4
+  else false
+-- `mul_lowering_full` and `mul_lowering_none` fail without `hqw`. At `w = s = 3`, `m = 6` and
+-- `q = 9`, 2 * 4 is 8 modulo 9. The source truncates 8 to 0 in `i3`. Both lowerings compute 8 in
+-- `i6`, and the truncation to `i3` with `nuw` gives poison.
+#guard (ModArith.mul 9 (.val 2#3) (.val 4#3)).toNat? == some 0
+#guard let product := LLVM.Int.mul (unpack (.val 2#3) 6 (by omega)) (unpack (.val 4#3) 6 (by omega))
+  pack (LLVM.Int.urem product (LLVM.Int.constant 6 9)) 3 (by omega) == .poison &&
+    pack product 3 (by omega) == .poison
+-- `mul_lowering_full` fails without `hq`. At `w = s = 3`, `m = 6` and `q = 0`, the divisor of the
+-- `remui` is zero, and `LLVM.Int.urem` gives poison. The source keeps the product 36, which
+-- truncates to 4 in `i3`.
+#guard LLVM.Int.isUnsignedDivisionUB (LLVM.Int.constant 6 0)
+#guard (ModArith.mul 0 (.val 6#3) (.val 6#3)).toNat? == some 4
+#guard let six := unpack (.val 6#3) 6 (by omega)
+  pack (LLVM.Int.urem (LLVM.Int.mul six six) (LLVM.Int.constant 6 0)) 3 (by omega) == .poison
+-- `mul_lowering_full` and `mul_lowering_none` fail without `hws`. At `w = 8`, `s = 4` and
+-- `m = 16`, the storage integer of 100 is 100 mod 16 = 4, and both lowerings give 4 * 1 = 4.
+-- Modulo 251 the source gives 100.
+#guard (ModArith.mul 251 (.val 100#8) (.val 1#8)).toNat? == some 100
+#guard let product :=
+    LLVM.Int.mul (unpack (.val 4#4) 16 (by omega)) (unpack (.val 1#4) 16 (by omega))
+  (pack (LLVM.Int.urem product (LLVM.Int.constant 16 251)) 4 (by omega)).toNat? == some 4 &&
+    (pack product 4 (by omega)).toNat? == some 4
 -- The divisor conjunct of the theorems with full reduction fails without `hq`, and without the
 -- bound `q < 2 ^ m` that `hqw` and `hwm` give: 512 = 2 ^ 9 wraps around to 0 in `i9`.
 #guard LLVM.Int.isUnsignedDivisionUB (LLVM.Int.constant 9 0)
@@ -158,10 +217,22 @@ example {w : Nat} {q : Int} (hq : 0 < q) (hqw : q < 2 ^ w) (a b : BitVec w)
   sub_lowering_full hq hqw (Nat.le_nextPowerOfTwo w) (Nat.nextPowerOfTwo_le
     (Nat.le_trans (Nat.le_succ w) (Nat.le_nextPowerOfTwo _)) (Nat.isPowerOfTwo_nextPowerOfTwo _))
     (Nat.le_nextPowerOfTwo (w + 1)) a b hlo
+-- For `mul`, the width hypotheses hold with `m = (2 * w).nextPowerOfTwo`.
+example {w : Nat} {q : Int} (hq : 0 < q) (hqw : q < 2 ^ w) (a b : BitVec w) :=
+  mul_lowering_full hq hqw (Nat.le_nextPowerOfTwo w) (Nat.nextPowerOfTwo_le
+    (Nat.le_trans (Nat.le_mul_of_pos_left w Nat.two_pos) (Nat.le_nextPowerOfTwo _))
+    (Nat.isPowerOfTwo_nextPowerOfTwo _)) (Nat.le_nextPowerOfTwo (2 * w)) a b
 -- With `s = m`, as for `w = 3` and `s = m = 4`, an out-of-range result in `none` mode is a value
 -- at or above `q`, not poison. For `q = 5`, 4 + 4 lowers to 8, and the source gives 3.
 #guard (ModArith.add 5 (.val 4#3) (.val 4#3)).toNat? == some 3
 #guard let four := unpack (.val 4#4) 4 (by omega)
   (pack (LLVM.Int.add four four) 4 (by omega)).toNat? == some 8
+-- For `mul` with `w = 3`, `s = 4` and `m = 8`, the product 3 * 5 = 15 fits `i4` and lowers to 15.
+-- Modulo 7 the source gives 1. The product 6 * 6 = 36 does not fit `i4`, and the lowering gives
+-- poison.
+#guard (ModArith.mul 7 (.val 3#3) (.val 5#3)).toNat? == some 1
+#guard let product (a b : BitVec 4) :=
+    pack (LLVM.Int.mul (unpack (.val a) 8 (by omega)) (unpack (.val b) 8 (by omega))) 4 (by omega)
+  (product 3 5).toNat? == some 15 && product 6 6 == .poison
 
 end UnitTest.ModArithToArith

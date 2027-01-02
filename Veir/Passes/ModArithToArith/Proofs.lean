@@ -12,20 +12,21 @@ public section
 # Correctness of the `mod_arith` to `arith` lowering
 
 Value-level correctness of the rewrites in `ModArithToArith.lean` for `mod_arith.constant`,
-`mod_arith.add` and `mod_arith.sub`, with full reduction and without reduction.
+`mod_arith.add`, `mod_arith.sub` and `mod_arith.mul`, with full reduction and without reduction.
 
 A type `!mod_arith.int<q : iw>` has the modulus `q` and the width `w`, and the verifier checks
 `0 < q` and `q < 2 ^ w`. Let `legalizeWidth` be the width legalization of the pass, the identity
 or `Nat.nextPowerOfTwo`. The pass stores a value in an integer of the storage width
-`s = legalizeWidth w`, and computes `add` and `sub` at the intermediate width
-`m = legalizeWidth (w + 1)`. Both legalizations give `w ≤ s`, `s ≤ m` and `w < m`, and are
+`s = legalizeWidth w`. It computes `add` and `sub` at the intermediate width
+`m = legalizeWidth (w + 1)`, and `mul` at `m = legalizeWidth (2 * w)`. Both legalizations give
+`w ≤ s` and `s ≤ m`, with `w < m` for `add` and `sub` and `2 * w ≤ m` for `mul`. Both are
 idempotent, so the pass emits the divisor `q` of `arith.remui` at the width `legalizeWidth m = m`.
 
 Each theorem relates two terms. The first is the value of the `mod_arith` operation, computed by
 the function of `Veir.Data.ModArith` that `ModArith.interpretOp'` calls. The second composes, with
 the emitted flags, the `LLVM.Int` values that the arms of `Arith.interpretOp'` compute for the
-emitted `arith` operations. The operands of `add` and `sub` have the unsigned values `a` and `b`.
-Their storage integers are `a.setWidth s` and `b.setWidth s`.
+emitted `arith` operations. The operands of `add`, `sub` and `mul` have the unsigned values `a`
+and `b`. Their storage integers are `a.setWidth s` and `b.setWidth s`.
 
 The terms have the widths `w` and `s`, so the theorems compare them with `LLVM.Int.toNat?`. The
 first term is not poison, so the second is not poison either. With full reduction, the theorems
@@ -39,11 +40,13 @@ pass or `Arith.interpretOp'`. The match of the terms with the emitted operations
 of `Arith.interpretOp'` rests on reading the source.
 
 The pass lowers a binary operation tagged `reduction = "none"` without a reduction and does not
-check its range. `add_lowering_none` and `sub_lowering_none` assume that the unreduced result
-lies in `[0, q)`, and do not derive it from `ModArithRangeAnalysis`. For an operation `op` that
-is tagged when the analysis runs, the analysis result with this meaning is
+check its range. `add_lowering_none`, `sub_lowering_none` and `mul_lowering_none` assume that the
+unreduced result lies in `[0, q)`, and do not derive it from `ModArithRangeAnalysis`. For an
+operation `op` that is tagged when the analysis runs, the analysis result with this meaning is
 `ModArithRangeAnalysis.getRange (op.getResult 0) dfCtx ≤
-ModArithRangeAnalysis.canonicalRange (op.getResult 0) irCtx`.
+ModArithRangeAnalysis.canonicalRange (op.getResult 0) irCtx`. This result gives the assumption
+only when the range of each operand of `op` contains the unsigned value of that operand, which no
+theorem states.
 -/
 
 namespace Veir.ModArithToArith
@@ -230,6 +233,62 @@ Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms sub_lowering_none
+
+/--
+`mod_arith.mul a, b` with full reduction lowers to `pack (remui (muli (unpack a) (unpack b)) q)`,
+computed at the intermediate width `m`, where `2 * w ≤ m`. The divisor of the `remui` is not zero
+or poison, and the lowered value is the value of `mod_arith.mul`, for all `a` and `b`.
+-/
+theorem mul_lowering_full (hq : 0 < q) (hqw : q < 2 ^ w) (hws : w ≤ s) (hsm : s ≤ m)
+    (hwm : 2 * w ≤ m) (a b : BitVec w) :
+    LLVM.Int.isUnsignedDivisionUB (LLVM.Int.constant m q) = false ∧
+      (Data.ModArith.mul q (.val a) (.val b)).toNat? =
+        (pack (LLVM.Int.urem
+          (LLVM.Int.mul (unpack (.val (a.setWidth s)) m hsm) (unpack (.val (b.setWidth s)) m hsm))
+          (LLVM.Int.constant m q)) s hsm).toNat? := by
+  obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.le_of_lt hq)
+  have := Nat.pow_le_pow_right Nat.two_pos (show w ≤ m by omega)
+  have := Nat.pow_le_pow_right Nat.two_pos hws
+  have : n < 2 ^ w := by exact_mod_cast hqw
+  -- The product of two `w`-bit values is below `2 ^ (2 * w)`, so it does not wrap around.
+  have : a.toNat * b.toNat < 2 ^ m := Nat.lt_of_lt_of_le (Nat.mul_lt_mul'' a.isLt b.isLt)
+    (by rw [← Nat.pow_add, ← Nat.two_mul]; exact Nat.pow_le_pow_right Nat.two_pos hwm)
+  refine ⟨LLVM.Int.isUnsignedDivisionUB_constant_of_pos_of_lt (by omega) (by omega), ?_⟩
+  simp only [unpack_val, LLVM.Int.mul, Id.run]
+  grind [Data.ModArith.toNat?_mul_val, toNat?_pack_urem_val, BitVec.toNat_mul_of_lt,
+    BitVec.toNat_setWidth_of_le]
+
+/--
+info: 'Veir.ModArithToArith.mul_lowering_full' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms mul_lowering_full
+
+/--
+`mod_arith.mul a, b` without reduction lowers to `pack (muli (unpack a) (unpack b))`, computed at
+the intermediate width `m`. The lowered value is the value of `mod_arith.mul` if the unreduced
+product is below `q` (`hhi`).
+-/
+theorem mul_lowering_none (hq : 0 < q) (hqw : q < 2 ^ w) (hws : w ≤ s) (hsm : s ≤ m)
+    (a b : BitVec w) (hhi : a.toNat * b.toNat < q) :
+    (Data.ModArith.mul q (.val a) (.val b)).toNat? =
+      (pack (LLVM.Int.mul (unpack (.val (a.setWidth s)) m hsm) (unpack (.val (b.setWidth s)) m hsm))
+        s hsm).toNat? := by
+  obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.le_of_lt hq)
+  have := Nat.mod_eq_of_lt (show a.toNat * b.toNat < n by exact_mod_cast hhi)
+  have := Nat.pow_le_pow_right Nat.two_pos hws
+  have := Nat.pow_le_pow_right Nat.two_pos hsm
+  simp only [unpack_val, LLVM.Int.mul, Id.run]
+  grind [Data.ModArith.toNat?_mul_val, toNat?_pack_val, BitVec.toNat_mul_of_lt,
+    BitVec.toNat_setWidth_of_le]
+
+/--
+info: 'Veir.ModArithToArith.mul_lowering_none' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms mul_lowering_none
 
 end Veir.ModArithToArith
 
