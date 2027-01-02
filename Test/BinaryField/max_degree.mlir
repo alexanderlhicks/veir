@@ -11,9 +11,10 @@
   %5 = "binary_field.pow"(%4) <{"exponent" = 3 : ui64}> : (!binary_field.elem<16777215, 0x3>) -> !binary_field.elem<16777215, 0x3>
 }) : () -> ()
 
-// CHECK: "binary_field.constant"() <{"value" = 1 : i16777215}>
-// CHECK: "binary_field.add"
-// CHECK: "binary_field.mul"
-// CHECK: "binary_field.square"
-// CHECK: "binary_field.inv"
-// CHECK: "binary_field.pow"
+// CHECK:      %[[A:.*]] = "test.test"() : () -> !binary_field.elem<16777215, 0x3>
+// CHECK-NEXT: %[[C:.*]] = "binary_field.constant"() <{"value" = 1 : i16777215}>
+// CHECK-NEXT: %[[ADD:.*]] = "binary_field.add"(%[[A]], %[[C]])
+// CHECK-NEXT: %[[MUL:.*]] = "binary_field.mul"(%[[A]], %[[ADD]])
+// CHECK-NEXT: %[[SQUARE:.*]] = "binary_field.square"(%[[MUL]])
+// CHECK-NEXT: %[[INV:.*]] = "binary_field.inv"(%[[SQUARE]])
+// CHECK-NEXT: %{{.*}} = "binary_field.pow"(%[[INV]]) <{"exponent" = 3 : ui64}>
