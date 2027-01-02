@@ -677,6 +677,11 @@ def cast {w₁ w₂ : Nat} (x : Int w₁) (h : w₁ = w₂) : Int w₂ :=
 theorem cast_self {w : Nat} (x : Int w) (h : w = w) : cast x h = x := by
   cases x <;> simp [cast]
 
+/-- Apply `f` to the value of an integer. The result is poison if the integer is poison. -/
+def map {w₁ w₂ : Nat} (f : BitVec w₁ → BitVec w₂) : Int w₁ → Int w₂
+  | val x => val (f x)
+  | poison => poison
+
 /--
 Apply `f` to the values of two integers. The result is poison if one of the integers is poison.
 -/

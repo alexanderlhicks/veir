@@ -169,6 +169,22 @@ theorem abs_isRefinedBy_abs_false {w : Nat} (x : Data.LLVM.Int w) (is_int_min_po
     x.abs is_int_min_poison ⊒ x.abs false := by
   grind
 
+/-! ## map -/
+
+@[simp, grind =]
+theorem map_val {w₁ w₂ : Nat} (f : BitVec w₁ → BitVec w₂) (x : BitVec w₁) :
+    map f (val x) = val (f x) := by
+  rfl
+
+@[simp, grind =]
+theorem map_poison {w₁ w₂ : Nat} (f : BitVec w₁ → BitVec w₂) : map f poison = poison := by
+  rfl
+
+/-- `map` of a refined integer is refined. -/
+theorem map_isRefinedBy_map {w₁ w₂ : Nat} (f : BitVec w₁ → BitVec w₂) {x x' : Int w₁}
+    (h : x ⊒ x') : map f x ⊒ map f x' := by
+  grind [isRefinedBy, cases Int]
+
 /-! ## map₂ -/
 
 @[simp, grind =]
