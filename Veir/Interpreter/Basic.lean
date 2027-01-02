@@ -51,6 +51,10 @@ def interpretOp' (opType : OpCode) (properties : propertiesOf opType)
   | .mod_arith modArithOp => do
     let (vals, act) ← ModArith.interpretOp' modArithOp properties resultTypes operands blockOperands
     return (vals, mem, act)
+  | .binary_field binaryFieldOp => do
+    let (vals, act) ←
+      Binary_Field.interpretOp' binaryFieldOp properties resultTypes operands blockOperands
+    return (vals, mem, act)
   | .felt feltOp => do
     let (vals, act) ← Felt.interpretOp' feltOp properties resultTypes operands blockOperands
     return (vals, mem, act)

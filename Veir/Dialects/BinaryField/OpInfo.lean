@@ -4,6 +4,8 @@ public import Veir.IR.Simp
 public import Veir.IR.OpInfo
 public import Veir.Verifier.Basic
 public import Veir.Dialects.BinaryField.Properties
+public import Veir.Interpreter.RuntimeValue.Basic
+public import Veir.Interpreter.Interp
 meta import Veir.Meta.OpCode
 
 /-!
@@ -11,11 +13,17 @@ meta import Veir.Meta.OpCode
 
 The operations on the elements of a type `!binary_field.elem<n, f>`, the ring
 `GF(2)[x]/(x^n + f)`. `constant` has no operands, and its `value` of type `i<n>` holds the
-coefficients of an element. `add` and `mul` take two elements of one type, and `square`, `inv`
-and `pow` take one element. Each of these five operations returns an element of the type of its
-operands. `pow` has an `exponent` of type `ui64`. This file defines the opcodes, their flags and
-their verifier, which rejects a type of degree 0.
+coefficients of the element that it returns. `add` and `mul` take two elements of one type, and
+`square`, `inv` and `pow` take one element. Each of these five operations returns an element of
+the type of its operands. `pow` has an `exponent` of type `ui64`. This file defines the opcodes,
+their flags, their verifier and their interpreter. The verifier accepts the types of degree 1 to
+`Binary_Field.maxDegree`. A runtime value of the type is an integer of bitwidth `n` whose bit
+`i` is the coefficient of `x^i`, or poison. The interpreter also fails on a degree above
+`Binary_Field.maxDegree`, since a caller can run it without the verifier. It has an arm for
+`constant` and fails on the other operations.
 -/
+
+open Veir.Data
 
 namespace Veir
 
@@ -81,10 +89,10 @@ def Binary_Field.isCommutative : Binary_Field → Bool
   | .add | .mul => true
   | .constant | .inv | .pow | .square => false
 
--- `constant` is not constant-like because interpreting it fails, and `canonicalize` must not
--- hoist it into code that runs.
-def Binary_Field.isConstantLike (_op : Binary_Field) : Bool :=
-  false
+@[single_eq]
+def Binary_Field.isConstantLike : Binary_Field → Bool
+  | .constant => true
+  | .add | .inv | .mul | .pow | .square => false
 
 def Binary_Field.hasSSADominance (_op : Binary_Field) (_index : Nat) : Bool :=
   true
@@ -98,18 +106,33 @@ instance : IsOpCode Binary_Field where
   fromAttrDict := Binary_Field.fromAttrDict
   toAttrDict := Binary_Field.toAttrDict
 
-/-- Verify that a type is a binary-field element type of positive degree. -/
+/--
+The largest degree of a binary-field type that the verifier and the interpreter of the
+`binary_field` operations accept, `2 ^ 24 - 1`. The `value` of `constant` has type `i<n>` at
+degree `n`, and MLIR integer types have a width of at most `2 ^ 24 - 1`. The interpreter
+represents an element of degree `n` as an integer of bitwidth `n`. It fails on a larger degree
+before it computes `2 ^ n`.
+-/
+@[expose]
+def Binary_Field.maxDegree : Nat :=
+  2 ^ 24 - 1
+
+/--
+Verify that a type is a binary-field element type of a degree from 1 to `Binary_Field.maxDegree`.
+-/
 def TypeAttr.verifyBinaryFieldType (ty : TypeAttr) (msg : String) :
     Except String BinaryFieldType :=
   match ty.val with
   | .binaryFieldType type => do
     if type.degree = 0 then
       throw s!"{msg} of positive degree, but found {type} instead"
+    if type.degree > Binary_Field.maxDegree then
+      throw s!"{msg} of degree at most {Binary_Field.maxDegree}, but found {type} instead"
     pure type
   | type => throw s!"{msg}, but found {type} instead"
 
 /-- Verify an operation with two operands: two operands and one result, all of one binary-field
-type of positive degree, and no regions or successors. -/
+type of a degree from 1 to `Binary_Field.maxDegree`, and no regions or successors. -/
 def OperationPtr.verifyBinaryFieldBinOp {OpInfo : Type} [IsOpCode OpInfo]
     (op : OperationPtr) (ctx : WfIRContext OpInfo)
     (opIn : op.InBounds ctx.raw) : Except String PUnit := do
@@ -123,7 +146,7 @@ def OperationPtr.verifyBinaryFieldBinOp {OpInfo : Type} [IsOpCode OpInfo]
     s!"{instrName}: Expected result type to match operand type"
 
 /-- Verify an operation with one operand: one operand and one result of one binary-field type of
-positive degree, and no regions or successors. -/
+a degree from 1 to `Binary_Field.maxDegree`, and no regions or successors. -/
 def OperationPtr.verifyBinaryFieldUnOp {OpInfo : Type} [IsOpCode OpInfo]
     (op : OperationPtr) (ctx : WfIRContext OpInfo)
     (opIn : op.InBounds ctx.raw) : Except String PUnit := do
@@ -139,8 +162,7 @@ def OperationPtr.verifyBinaryFieldUnOp {OpInfo : Type} [IsOpCode OpInfo]
 Whether `value` is normalized for the signless integer type `i<degree>` of a positive `degree`.
 The normalized values of `i1` are 0 and 1. For a wider type, they are at least
 `-2 ^ (degree - 1)` and below `2 ^ (degree - 1)`. The function shifts `value` and does not
-compute `2 ^ degree`. It therefore also runs at a degree whose power of two is too large to
-compute.
+compute `2 ^ degree`.
 -/
 def Binary_Field.isNormalizedValue (degree : Nat) (value : Int) : Bool :=
   -- `high` is `value / 2 ^ (degree - 1)` rounded down. Thus `high = 0` means
@@ -151,8 +173,8 @@ def Binary_Field.isNormalizedValue (degree : Nat) (value : Int) : Bool :=
 
 /--
 Verify `binary_field.constant`. The operation has no operands, regions or successors, and one
-result of a binary-field type of positive degree `n`. Its `value` has type `i<n>` and is
-normalized.
+result of a binary-field type of a degree `n` from 1 to `Binary_Field.maxDegree`. Its `value` has
+type `i<n>` and is normalized.
 -/
 def OperationPtr.verifyBinaryFieldConstantOp {OpInfo : Type} [IsOpCode OpInfo]
     [HasDialect OpInfo Binary_Field] (op : OperationPtr) (ctx : WfIRContext OpInfo)
@@ -180,6 +202,34 @@ def Binary_Field.verifyLocalInvariants {OpInfo : Type} [IsOpCode OpInfo]
   | .add | .mul => op.verifyBinaryFieldBinOp ctx opIn
   | .inv | .pow | .square => op.verifyBinaryFieldUnOp ctx opIn
   | .constant => op.verifyBinaryFieldConstantOp ctx opIn
+
+/--
+The result of a `binary_field` operation on the elements of `type`, or `none` if the operation
+fails. `constant` is the element whose coefficients are the low bits of its `value`. Every other
+operation fails.
+-/
+private def Binary_Field.result? (opType : Binary_Field) (properties : propertiesOf opType)
+    (type : BinaryFieldType) (_operands : Array RuntimeValue) : Option (LLVM.Int type.degree) :=
+  match opType with
+  | .constant => some (LLVM.Int.constant type.degree properties.value.value)
+  | .add | .inv | .mul | .pow | .square => none
+
+/--
+Interpret a `binary_field` operation on the elements of its result type
+`!binary_field.elem<n, f>`. The operation fails unless it has exactly one result type, a
+binary-field type of a degree `n` of at most `Binary_Field.maxDegree`. The check runs before any
+arm, so no arm computes `2 ^ n` for a larger `n`. `constant` returns one integer of bitwidth `n`,
+the low `n` bits of its `value` in two's complement. Every other operation fails.
+-/
+@[single_eq]
+def Binary_Field.interpretOp' (opType : Binary_Field) (properties : propertiesOf opType)
+    (resultTypes : Array TypeAttr) (operands : Array RuntimeValue)
+    (_blockOperands : Array BlockPtr) :
+    Interp (Array RuntimeValue × Option ControlFlowAction) := do
+  let [⟨.binaryFieldType type, _⟩] := resultTypes.toList | none
+  if type.degree > Binary_Field.maxDegree then none
+  let result ← Binary_Field.result? opType properties type operands
+  return (#[.int type.degree result], none)
 
 instance : HasOpInfo Binary_Field where
   verifyLocalInvariants := Binary_Field.verifyLocalInvariants

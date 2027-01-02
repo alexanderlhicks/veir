@@ -1,12 +1,14 @@
 import Veir.Dialects.ResultsConform
 import Veir.Dialects.Monotonicity
 import Veir.Verifier
+import Veir.Interpreter.Evaluate
 
 /-!
 # Tests of the `binary_field` dialect
 
-The flags of the operations, the `exponent` property of `pow` and the axioms of the instances of
-the opcodes. The verifier check that the value of a constant is normalized for its width.
+The flags of the operations, the `exponent` property of `pow`, the interpreter on `constant`, and
+the axioms of the instances of the opcodes. The verifier checks that the value of a constant is
+normalized for its width and that its degree is at most 16777215.
 -/
 
 namespace Veir
@@ -23,6 +25,9 @@ namespace Veir
 #guard OpCode.getEffects (.binary_field .square) (default : Unit) == .none
 #guard OpCode.isCommutative (.binary_field .add)
 #guard OpCode.isCommutative (.binary_field .mul)
+-- `constant` is constant-like, and `add` is not.
+#guard OpCode.isConstantLike (.binary_field .constant)
+#guard !OpCode.isConstantLike (.binary_field .add)
 
 /-! ## Properties -/
 
@@ -36,6 +41,36 @@ namespace Veir
     match BinaryFieldPowProperties.fromAttrDict attrDict with
     | .ok props => props.exponent.toNat == exponent && props.exponentAttr.value == exponent
     | .error _ => false
+
+/-! ## Interpreter -/
+
+-- `foldEvaluate` runs `constant` on one binary-field result type `!binary_field.elem<n, f>` and
+-- returns one integer of bitwidth `n`, the low `n` bits of the `value` in two's complement. It
+-- fails on a result type that is not a binary-field type, on no result type and on two result
+-- types.
+#guard match foldEvaluate (.binary_field .constant)
+    (⟨⟨-1, .signless 8⟩⟩ : BinaryFieldConstantProperties) #[BinaryFieldType.mk 8 0x1b#8] #[] with
+  | .ok results => results == #[.int 8 (.val 0xff#8)]
+  | _ => false
+#guard (foldEvaluate (.binary_field .constant) (⟨⟨1, .signless 8⟩⟩ : BinaryFieldConstantProperties)
+  #[IntegerType.signless 8] #[]).isFail
+#guard (foldEvaluate (.binary_field .constant) (⟨⟨1, .signless 8⟩⟩ : BinaryFieldConstantProperties)
+  #[] #[]).isFail
+#guard (foldEvaluate (.binary_field .constant) (⟨⟨1, .signless 8⟩⟩ : BinaryFieldConstantProperties)
+  #[BinaryFieldType.mk 8 0x1b#8, BinaryFieldType.mk 8 0x1b#8] #[]).isFail
+
+/-- Run `foldEvaluate` on a `binary_field.constant` of value 1 and type
+`!binary_field.elem<width, 0x0>`. The tail `0x0` is built with `ofNatLT`, as the parser does. -/
+def foldBinaryFieldConstant (width : Nat) : Interp (Array RuntimeValue) :=
+  foldEvaluate (.binary_field .constant) (⟨⟨1, .signless width⟩⟩ : BinaryFieldConstantProperties)
+    #[BinaryFieldType.mk width (.ofNatLT 0 (Nat.two_pow_pos width))] #[]
+
+-- `foldEvaluate` runs `constant` at degree 16777215. It fails at the degrees 16777216, 2^32 and
+-- 10^11, which the verifier rejects. It does not compute `2 ^ n`, which panics at 2^32 and 10^11.
+#guard match foldBinaryFieldConstant 16777215 with
+  | .ok results => results == #[.int 16777215 (.val 1#16777215)]
+  | _ => false
+#guard ([16777216, 2 ^ 32, 10 ^ 11] : List Nat).all (foldBinaryFieldConstant · |>.isFail)
 
 /-! ## Axioms -/
 
@@ -60,7 +95,7 @@ theorem binary_field_interpretCTreeMonotone_not_assumed (op : Binary_Field) :
 
 /--
 info: 'Veir.binary_field_interpretCTreeMonotone_not_assumed' depends on axioms: [propext,
-CTree.Sim, Classical.choice, Quot.sound, CTree.Sim.ub]
+CTree.Sim, Classical.choice, Quot.sound, CTree.Sim.ret, CTree.Sim.ub]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms binary_field_interpretCTreeMonotone_not_assumed
@@ -90,7 +125,12 @@ def verifyBinaryFieldConstant (width : Nat) (value : Int) : Except String Unit :
     if valid then .ok ()
     else .error s!"binary_field.constant: value {value} is not normalized for i{width}"
 
--- The verifier does not compute `2 ^ width`, which panics at this width.
-#guard ([0, 1, -1] : List Int).all (verifyBinaryFieldConstant 100000000000 · == .ok ())
+-- The verifier accepts a constant of degree 16777215. It rejects the degrees 16777216, 2^32 and
+-- 10^11 with the full message, and does not compute `2 ^ width`, which panics at 2^32 and 10^11.
+#guard ([0, 1, -1] : List Int).all (verifyBinaryFieldConstant 16777215 · == .ok ())
+#guard ([16777216, 2 ^ 32, 10 ^ 11] : List Nat).all fun width =>
+  verifyBinaryFieldConstant width 1 == .error ("binary_field.constant: Expected result to have " ++
+    "BinaryFieldType of degree at most 16777215, but found " ++
+    s!"!binary_field.elem<{width}, 0x0> instead")
 
 end Veir

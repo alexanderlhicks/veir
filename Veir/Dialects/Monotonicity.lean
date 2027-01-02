@@ -42,6 +42,7 @@ info: 'Veir.OpCode.interpretCTree_monotone_of_opCode' depends on axioms: [propex
  CTree.Sim,
  Classical.choice,
  Quot.sound,
+ CTree.Sim.ret,
  CTree.Sim.ub,
  Veir.OpCode.interpretCTree_monotone_assumed]
 -/
