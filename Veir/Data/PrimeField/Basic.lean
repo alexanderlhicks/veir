@@ -75,8 +75,7 @@ theorem isPrime_iff_noDivisor {p : Nat} : IsPrime p ↔ 2 ≤ p ∧ IsPrime.noDi
 
 /-- Decides `IsPrime p` by the trial division `noDivisor p 2 p`, which takes at most about `√p`
 steps. That is fewer than `2 ^ 16` steps for a 31-bit prime and fewer than `2 ^ 32` for a 64-bit
-prime. `IsPrime.of_pocklington` takes one modular power for `p - 1` and one for each entry of its
-list of primes. -/
+prime. -/
 instance (p : Nat) : Decidable (IsPrime p) := decidable_of_iff _ isPrime_iff_noDivisor.symm
 
 namespace PrimeField
