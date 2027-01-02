@@ -7,7 +7,7 @@ namespace UnitTest.PrimeField
 
 open Veir.Data Veir.Data.PrimeField
 
-/-! # `PrimeField`: known answers, laws and the `simp` set `prime_field` -/
+/-! # `PrimeField`: known answers, laws, primality proofs and the `simp` set `prime_field` -/
 
 -- The moduli of BabyBear, KoalaBear, Mersenne31 and Goldilocks
 abbrev babybear : Nat := 2013265921
@@ -42,14 +42,65 @@ example : Fin.ofNat goldilocks 7 ^ (2 ^ 64 - 1 : Nat) = 1753635133440165772 := b
 #guard (6 : Fin 7) / 4 = 1 ∧ div (6 : Fin 7) 4 = 5
 example : inv (7 : Fin goldilocks) = 2635249152773512046 := by decide +kernel
 
-/-! ## A proof of `IsPrime 7` lets `mul_inv_cancel` apply in `Fin 7`, and 1 and 6 are not prime -/
+/-! ## Trial division decides `IsPrime`: 2 and 7 are prime, 0, 1, 6, 9 and `1009 * 1013` are not -/
 
-local instance : IsPrime 7 where
-  two_le := by decide
-  eq_one_or_self_of_dvd d h := (by decide : ∀ d < 8, d ∣ 7 → d = 1 ∨ d = 7) d
-    (Nat.lt_succ_of_le (Nat.le_of_dvd (by decide) h)) h
-example (a : Fin 7) (h : a ≠ 0) : a * inv a = 1 := mul_inv_cancel h
-example : ¬ IsPrime 1 ∧ ¬ IsPrime 6 := ⟨(nomatch ·.two_le), fun ⟨_, h⟩ => nomatch h 2 ⟨3, rfl⟩⟩
+example : IsPrime 2 ∧ IsPrime 7 ∧ ¬ IsPrime 0 ∧ ¬ IsPrime 1 ∧ ¬ IsPrime 6 ∧ ¬ IsPrime 9 := by decide
+example : ¬ IsPrime (1009 * 1013) := by decide +kernel
+-- `#guard` evaluates the instance in compiled code: Mersenne31 is prime, `1009 * 1013` is not
+#guard decide (IsPrime mersenne31) && !decide (IsPrime (1009 * 1013))
+
+/-! ## `IsPrime.of_pocklington` proves the four moduli prime, so `mul_inv_cancel` applies -/
+
+-- `p = qs.prod * r + 1`: `qs.prod` is a power of 2 for the first three and `151 * 331` for
+-- Mersenne31, whose `p - 1` is `2 * 3 ^ 2 * 7 * 11 * 31 * 151 * 331`
+local instance : IsPrime goldilocks :=
+  .of_pocklington (qs := List.replicate 32 2) (r := 2 ^ 32 - 1) (a := 7) rfl (by decide)
+    (by decide) (by decide +kernel) (by decide +kernel)
+example : IsPrime babybear ∧ IsPrime koalabear ∧ IsPrime mersenne31 :=
+  ⟨.of_pocklington (qs := List.replicate 27 2) (r := 15) (a := 31) rfl (by decide) (by decide)
+      (by decide +kernel) (by decide +kernel),
+    .of_pocklington (qs := List.replicate 24 2) (r := 127) (a := 3) rfl (by decide) (by decide)
+      (by decide +kernel) (by decide +kernel),
+    .of_pocklington (qs := [151, 331]) (r := 42966) (a := 7) rfl (by decide) (by decide)
+      (by decide +kernel) (by decide +kernel)⟩
+example (a : Fin goldilocks) (h : a ≠ 0) : a * inv a = 1 := mul_inv_cancel h
+-- `hq` takes any proof of `IsPrime`. Here the prime in `qs` has its own certificate:
+-- `2 ^ 64 - 59 = 5594472617641 * 3297316 + 1` and `5594472617641 = 2131 * 15331 * 171240 + 1`
+example : IsPrime (2 ^ 64 - 59) :=
+  have h : IsPrime 5594472617641 :=
+    .of_pocklington (qs := [2131, 15331]) (r := 171240) (a := 13) rfl (by decide) (by decide)
+      (by decide +kernel) (by decide +kernel)
+  .of_pocklington (qs := [5594472617641]) (r := 3297316) (a := 2) rfl (by decide)
+    (by simp [h]) (by decide +kernel) (by decide +kernel)
+
+/-! ## Hypotheses of `IsPrime.of_pocklington`: the bound on `r` is attained, and none is spare -/
+
+-- The empty list has product 1: `2 = 1 * 1 + 1`, and `3 = 1 * 2 + 1` with `r = qs.prod + 1`
+example : IsPrime 2 ∧ IsPrime 3 :=
+  ⟨.of_pocklington (qs := []) (r := 1) (a := 1) rfl (by decide) (by decide) (by decide)
+      (by decide),
+    .of_pocklington (qs := []) (r := 2) (a := 2) rfl (by decide) (by decide) (by decide)
+      (by decide)⟩
+-- `qs` may repeat a prime, and `r` may share a factor with `qs.prod`: `17 = (2 * 2) * 4 + 1`
+example : IsPrime 17 :=
+  .of_pocklington (qs := [2, 2]) (r := 4) (a := 3) rfl (by decide) (by decide) (by decide)
+    (by decide)
+-- Each example below gives the criterion one false hypothesis. The other four hold at a number
+-- that is not prime, so the criterion without that hypothesis would prove 1, 4 or 15 prime.
+example : ¬ IsPrime 1 ∧ ¬ IsPrime 4 ∧ ¬ IsPrime 15 := by decide
+example (hp : 15 = [2].prod * 3 + 1) : IsPrime 15 :=
+  .of_pocklington (a := 14) hp (by decide) (by decide) (by decide) (by decide)
+example (hr : 3 ≤ ([] : List Nat).prod + 1) : IsPrime 4 :=
+  .of_pocklington (r := 3) (a := 1) rfl hr (by decide) (by decide) (by decide)
+example (hq : ∀ q ∈ [14], IsPrime q) : IsPrime 15 :=
+  .of_pocklington (r := 1) (a := 14) rfl (by decide) hq (by decide) (by decide)
+example (ha : Nat.powMod 3 (15 - 1) 15 = 1) : IsPrime 15 :=
+  .of_pocklington (qs := [2, 7]) (r := 1) rfl (by decide) (by decide) ha (by decide)
+example (hg : ∀ q ∈ [2, 7], (Nat.powMod 4 ((15 - 1) / q) 15 - 1).Coprime 15) : IsPrime 15 :=
+  .of_pocklington (r := 1) rfl (by decide) (by decide) (by decide) hg
+-- `1 = 1 * 0 + 1` with the empty list: `ha` is false for every `a`, since `a ^ 0 % 1 = 0`
+example (a : Nat) (ha : Nat.powMod a (1 - 1) 1 = 1) : IsPrime 1 :=
+  .of_pocklington (qs := []) (r := 0) rfl (by decide) (by decide) ha (by simp)
 
 /-! ## Composite moduli: `a * inv a` is `Fin.ofNat p (a.val.gcd p)`, which need not be 1 -/
 

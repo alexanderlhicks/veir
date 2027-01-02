@@ -43,3 +43,4 @@ import UnitTest.ModArithLemmas
 import UnitTest.ModArithToArith
 import UnitTest.BinaryFieldDialect
 import UnitTest.PrimeField
+import UnitTest.PrimeFieldDecide

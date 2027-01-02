@@ -14,6 +14,9 @@ and the power lemmas `Fin.pow_zero`, `Fin.pow_succ` and `Fin.val_pow`. This file
 The `simp` set `prime_field` holds core's `Fin.val_add`, `Fin.val_sub`, `Fin.val_mul`,
 `Fin.val_neg'` and `Fin.is_lt`, and the lemmas of this file tagged `prime_field`. Use it as
 `simp [prime_field]`, and pass the lemmas to `grind`, for example `grind [ofInt_pow, val_ofInt]`.
+
+The section on powers in `Fin r` proves facts for `IsPrime.of_pocklington`: the exponents `m` with
+`y ^ m = 1` are closed under `Nat.gcd`, and for `1 < r` the least positive one is below `r`.
 -/
 
 public section
@@ -41,6 +44,52 @@ theorem ofNat_pow (x k : Nat) : Fin.ofNat n x ^ k = Fin.ofNat n (x ^ k) := by
 
 @[prime_field↓]
 theorem val_ofNat_pow (x k : Nat) : (Fin.ofNat n (x ^ k)).val = x ^ k % n := rfl
+
+end Fin
+
+/-! # Powers in `Fin r`, with nothing specific to `PrimeField` -/
+
+namespace Fin
+
+open Lean.Grind
+
+/-- A power to a product is a power of a power. -/
+protected theorem pow_mul {r : Nat} (a : Fin r) (k m : Nat) : a ^ (k * m) = (a ^ k) ^ m := by
+  simp [Fin.ext_iff, Nat.pow_mul, Nat.pow_mod]
+
+variable {r : Nat} [NeZero r] {y : Fin r}
+
+/-- The exponents that send `y` to 1 are closed under `Nat.gcd`. -/
+theorem pow_gcd_eq_one {m n : Nat} (hm : y ^ m = 1) (hn : y ^ n = 1) : y ^ Nat.gcd m n = 1 := by
+  induction m, n using Nat.gcd.induction with
+  | H0 n => rwa [Nat.gcd_zero_left]
+  | H1 m n _ ih =>
+    rw [Nat.gcd_rec]
+    refine ih ?_ hm
+    rw [← Nat.div_add_mod n m, Semiring.pow_add, Fin.pow_mul, hm, Semiring.one_pow] at hn
+    grind
+
+/-- Let `y ^ m = 1` in `Fin r` with `1 < r`, and let no positive exponent below `m` send `y` to 1.
+Then `0` and the powers `y ^ i` for `i < m` are `m + 1` distinct elements of `Fin r`, so `m < r`. -/
+theorem lt_of_pow_eq_one_of_forall_pow_ne_one (hr : 1 < r) {m : Nat} (hy : y ^ m = 1)
+    (hmin : ∀ d, 0 < d → d < m → y ^ d ≠ 1) : m < r := by
+  -- `y ^ i` is a unit, with inverse `y ^ (m - i)`
+  have unit (i : Nat) (hi : i ≤ m) : y ^ i * y ^ (m - i) = 1 := by
+    rw [← Semiring.pow_add, Nat.add_sub_cancel' hi, hy]
+  have h01 : (0 : Fin r) ≠ 1 := by grind [Fin.zero_eq_one_iff]
+  let l : List (Fin r) := 0 :: (List.range m).map (y ^ ·)
+  have hl : l.Nodup := by
+    refine List.nodup_cons.mpr ⟨fun h0 => ?_, ?_⟩
+    · obtain ⟨i, hi, hyi⟩ := List.mem_map.mp h0
+      grind
+    · rw [List.nodup_iff_pairwise_ne, List.pairwise_map]
+      refine List.pairwise_lt_range.imp_of_mem fun {i j} _ hj hij h => ?_
+      have : y ^ j = y ^ i * y ^ (j - i) := by
+        rw [← Semiring.pow_add, Nat.add_sub_cancel' (Nat.le_of_lt hij)]
+      exact hmin (j - i) (by omega) (by grind) (by grind)
+  have := hl.length_le_of_subset (l₂ := List.finRange r) fun x _ => List.mem_finRange x
+  simp only [l, List.length_cons, List.length_map, List.length_range, List.length_finRange] at this
+  omega
 
 end Fin
 
