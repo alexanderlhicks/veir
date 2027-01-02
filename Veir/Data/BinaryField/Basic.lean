@@ -32,6 +32,36 @@ def mulPoly' (f a : BitVec n) : Nat → BitVec m → BitVec n
   | k + 1, p => (if p.getLsbD 0 then a else 0#n) ^^^ mulX f (mulPoly' f a k (p >>> 1))
 
 /--
+`mulPolyTR' f a k p` is `mulPoly' f a k p` in constant stack space. It applies Horner's rule
+from the highest of the `k` coefficients downward, with the partial product in an accumulator.
+-/
+def mulPolyTR' (f a : BitVec n) (k : Nat) (p : BitVec m) : BitVec n := go k 0#n
+where
+  /--
+  `go i acc` is `acc * x^i + a * q` modulo `x^n + f`, where `q` is the polynomial of the `i`
+  lowest coefficients of `p`.
+  -/
+  go : Nat → BitVec n → BitVec n
+    | 0, acc => acc
+    | i + 1, acc => go i (mulX f acc ^^^ if p.getLsbD i then a else 0#n)
+
+/-- `mulPoly'` equals `mulPolyTR'`, so the compiler runs `mulPolyTR'` for `mulPoly'`. -/
+@[csimp]
+theorem mulPoly'_eq_mulPolyTR' : @mulPoly' = @mulPolyTR' := by
+  funext n m f a k p
+  -- With `i` coefficients left, the accumulator is the product for the `k - i` above them.
+  have h : ∀ i ≤ k,
+      mulPolyTR'.go f a p i (mulPoly' f a (k - i) (p >>> i)) = mulPoly' f a k p := by
+    intro i
+    induction i with
+    | zero => simp [mulPolyTR'.go]
+    | succ i ih =>
+      intro hi
+      rw [← ih (by omega), show k - i = k - (i + 1) + 1 by omega]
+      simp [mulPolyTR'.go, mulPoly', BitVec.shiftRight_add, BitVec.xor_comm]
+  simpa [mulPolyTR', mulPoly'] using (h k (Nat.le_refl k)).symm
+
+/--
 The product of the element `a` and the polynomial `p` modulo `x^n + f`. The width `m` of `p` is
 independent of `n`, so `p` need not be reduced.
 -/

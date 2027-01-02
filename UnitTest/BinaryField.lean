@@ -7,7 +7,8 @@ meta import Veir.Data.BinaryField
 
 Known answers in `GF(2^8)` and `GF(2^64)` with the modulus `x^n + x^4 + x^3 + x + 1`, where
 `f = 0x1b`, then `GF(2^8)` with a second modulus, the reducible modulus `x^2` and `inv 0` at
-width 1. Examples check lemmas as `simp`, `grind`, `ac_rfl` and `rw` use them.
+width 1. A product over 2000000 coefficients checks that `mulPoly'` fits in the stack of
+`lake test`. Examples check lemmas as `simp`, `grind`, `ac_rfl` and `rw` use them.
 -/
 
 namespace UnitTest.BinaryField
@@ -87,6 +88,12 @@ open Veir.Data.BinaryField
 #guard mul 0#2 2#2 2#2 = 0#2
 #guard mul 0#2 3#2 3#2 = 1#2
 #guard inv 0#2 3#2 = 1#2
+
+/-! ## The product in constant stack space -/
+
+-- `mulPoly'` over 2000000 coefficients of an 8-bit polynomial is `0x57 * 0x83`. Without
+-- `mulPoly'_eq_mulPolyTR'`, the recursion of `mulPoly'` exceeds the stack of `lake test`.
+#guard mulPoly' 0x1b#8 0x57#8 2000000 0x83#8 = 0xc1#8
 
 /-! ## `inv 0` at width 1 -/
 

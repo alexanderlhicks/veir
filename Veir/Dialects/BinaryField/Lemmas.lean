@@ -1,6 +1,8 @@
 module
 
 public import Veir.Interpreter.Basic
+import Veir.Data.LLVM.Int.Lemmas
+import Veir.Data.BinaryField.Lemmas
 import all Veir.Dialects.BinaryField.OpInfo
 import all Veir.Dialects.BinaryField.Properties
 import all Veir.IR.Attribute
@@ -12,8 +14,9 @@ The normalization check in the verifier of `binary_field.constant` agrees with
 `IntegerAttr.isNormalized` at every positive degree. Reading the attribute dictionary of the
 properties of `binary_field.pow` returns those properties. The attribute of the `exponent`
 property is normalized for its type `ui64` at every exponent. The interpreter lemmas give the
-result of `binary_field.constant` at a degree of at most `Binary_Field.maxDegree`. Every
-operation fails at a larger degree.
+result of `binary_field.constant`, `add` and `mul` at a degree of at most `Binary_Field.maxDegree`.
+The lemmas of `add` and `mul` take two operands of the result type. Every operation fails at a
+larger degree. `add` and `mul` do not depend on the order of their operands.
 -/
 
 public section
@@ -80,13 +83,13 @@ Classical.choice, Quot.sound]
 
 /-! ## Interpreter -/
 
-variable {type : BinaryFieldType} {operands : Array RuntimeValue} {blockOperands : Array BlockPtr}
-  {mem : MemoryState} {layout : DataLayout}
+variable {n : Nat} {type : BinaryFieldType} {operands : Array RuntimeValue}
+  {blockOperands : Array BlockPtr} {mem : MemoryState} {layout : DataLayout}
 
 /- The simp set evaluates the interpreter and reads the result type, which the statements keep in
 the form `TypeAttr.of`. -/
 attribute [local simp] interpretOp' Binary_Field.interpretOp' Binary_Field.result?
-  TypeAttr.of_def Attribute.of_def IsAttr.inject
+  Binary_Field.binaryOp? TypeAttr.of_def Attribute.of_def IsAttr.inject
 attribute [-simp] Attribute.binaryFieldType_eq_of
 
 /--
@@ -122,6 +125,83 @@ Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms interpretOp'_binary_field_eq_fail_of_maxDegree_lt
+
+/--
+At a degree of at most `Binary_Field.maxDegree`, `binary_field.add` returns the sum of its
+operands, and poison if an operand is poison.
+-/
+theorem interpretOp'_binary_field_add (a b : LLVM.Int type.degree)
+    (h : type.degree ≤ Binary_Field.maxDegree) :
+    interpretOp' (.binary_field .add) () #[.of BinaryFieldType type]
+        #[.int type.degree a, .int type.degree b] blockOperands mem layout =
+      .ok (#[.int type.degree (LLVM.Int.map₂ BinaryField.add a b)], mem, none) := by
+  simp [Nat.not_lt.mpr h]
+
+/--
+info: 'Veir.interpretOp'_binary_field_add' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interpretOp'_binary_field_add
+
+/--
+At a degree of at most `Binary_Field.maxDegree`, `binary_field.mul` returns the product of its
+operands, and poison if an operand is poison.
+-/
+theorem interpretOp'_binary_field_mul (a b : LLVM.Int type.degree)
+    (h : type.degree ≤ Binary_Field.maxDegree) :
+    interpretOp' (.binary_field .mul) () #[.of BinaryFieldType type]
+        #[.int type.degree a, .int type.degree b] blockOperands mem layout =
+      .ok (#[.int type.degree (LLVM.Int.map₂ (BinaryField.mul type.modulusTail) a b)], mem,
+        none) := by
+  simp [Nat.not_lt.mpr h]
+
+/--
+info: 'Veir.interpretOp'_binary_field_mul' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interpretOp'_binary_field_mul
+
+/-- `binaryOp?` of a commutative function does not depend on the order of the operands. -/
+private theorem Binary_Field.binaryOp?_comm {f : BitVec n → BitVec n → BitVec n}
+    (hf : ∀ a b, f a b = f b a) (x y : RuntimeValue) :
+    Binary_Field.binaryOp? n f #[x, y] = Binary_Field.binaryOp? n f #[y, x] := by
+  cases x <;> cases y <;> simp only [Binary_Field.binaryOp?] <;> grind [LLVM.Int.map₂_comm]
+
+/--
+`binary_field.add` does not depend on the order of its two operands, for every pair of operands
+and every array of result types, including those on which it fails.
+-/
+theorem interpretOp'_binary_field_add_comm {resultTypes : Array TypeAttr} (x y : RuntimeValue) :
+    interpretOp' (.binary_field .add) () resultTypes #[x, y] blockOperands mem layout =
+      interpretOp' (.binary_field .add) () resultTypes #[y, x] blockOperands mem layout := by
+  simp only [interpretOp', Binary_Field.interpretOp', Binary_Field.result?,
+    Binary_Field.binaryOp?_comm BinaryField.add_comm x y]
+
+/--
+info: 'Veir.interpretOp'_binary_field_add_comm' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interpretOp'_binary_field_add_comm
+
+/--
+`binary_field.mul` does not depend on the order of its two operands, for every pair of operands
+and every array of result types, including those on which it fails.
+-/
+theorem interpretOp'_binary_field_mul_comm {resultTypes : Array TypeAttr} (x y : RuntimeValue) :
+    interpretOp' (.binary_field .mul) () resultTypes #[x, y] blockOperands mem layout =
+      interpretOp' (.binary_field .mul) () resultTypes #[y, x] blockOperands mem layout := by
+  simp only [interpretOp', Binary_Field.interpretOp', Binary_Field.result?,
+    Binary_Field.binaryOp?_comm (BinaryField.mul_comm _) x y]
+
+/--
+info: 'Veir.interpretOp'_binary_field_mul_comm' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interpretOp'_binary_field_mul_comm
 
 end Veir
 

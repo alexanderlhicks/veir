@@ -6,6 +6,7 @@ public import Veir.Interpreter.CTreePrimitiveRefinement
 import all Veir.Interpreter.CTreeInterpreter
 import all Veir.Interpreter.Basic
 import all Veir.Dialects.BinaryField.OpInfo
+import Veir.Data.LLVM.Int.Lemmas
 import Veir.Interpreter.Refinement.Lemmas
 import Veir.Dialects.BinaryField.ResultsConform
 
@@ -14,26 +15,51 @@ public section
 /-!
 # Monotonicity of the `binary_field` operations
 
-`binary_field.constant` does not read its operands, and every other operation fails, so each
-opcode is monotone in its operands. No opcode reads or writes the memory. In CTrees an operation
-is the lift of its `Interp` result. So a run on refined operands simulates the source run, and
-the results of the target conform to their types.
+`binary_field.constant` does not read its operands, and `square`, `inv` and `pow` fail. An
+operand of `add` or `mul` that is not poison is refined only by itself. A poison operand gives a
+poison result, which every result refines. So each opcode is monotone in its operands. No opcode
+reads or writes the memory. In CTrees an operation is the lift of its `Interp` result. So a run on
+refined operands simulates the source run, and the results of the target conform to their types.
 -/
 
 open Veir.Data
 
 namespace Veir
 
-variable {operands operands' : Array RuntimeValue}
+variable {n : Nat} {operands operands' : Array RuntimeValue}
+
+/-- An array of two values is refined by the arrays of two values that refine them. -/
+private theorem RuntimeValue.pair_isRefinedBy_iff {v w : RuntimeValue} {b : Array RuntimeValue} :
+    #[v, w] ⊒ b ↔ ∃ v' w', b = #[v', w'] ∧ v ⊒ v' ∧ w ⊒ w' := by
+  cases b; grind [arrayIsRefinedBy, List.eq_getElem_of_length_eq_two]
+
+private theorem Binary_Field.binaryOp?_eq_some_iff {f : BitVec n → BitVec n → BitVec n}
+    {res : LLVM.Int n} :
+    Binary_Field.binaryOp? n f operands = some res ↔
+      ∃ a b, operands = #[.int n a, .int n b] ∧ LLVM.Int.map₂ f a b = res := by
+  grind [Binary_Field.binaryOp?]
+
+/-- `binaryOp?` on refined operands gives a refined result. -/
+private theorem Binary_Field.binaryOp?_monotone {f : BitVec n → BitVec n → BitVec n}
+    {res : LLVM.Int n} (h : operands ⊒ operands')
+    (hOp : Binary_Field.binaryOp? n f operands = some res) :
+    ∃ res', Binary_Field.binaryOp? n f operands' = some res' ∧ res ⊒ res' := by
+  obtain ⟨a, b, rfl, rfl⟩ := Binary_Field.binaryOp?_eq_some_iff.mp hOp
+  obtain ⟨x', y', rfl, hx, hy⟩ := RuntimeValue.pair_isRefinedBy_iff.mp h
+  obtain ⟨a', rfl, ha⟩ := RuntimeValue.int_of_isRefinedBy hx
+  obtain ⟨b', rfl, hb⟩ := RuntimeValue.int_of_isRefinedBy hy
+  exact ⟨_, Binary_Field.binaryOp?_eq_some_iff.mpr ⟨a', b', rfl, rfl⟩,
+    LLVM.Int.map₂_isRefinedBy_map₂ f ha hb⟩
 
 /-- `result?` on refined operands gives a refined result. -/
 private theorem Binary_Field.result?_monotone {binaryFieldOp : Binary_Field}
     {properties : propertiesOf binaryFieldOp} {type : BinaryFieldType}
-    {res : LLVM.Int type.degree} (_ : operands ⊒ operands')
+    {res : LLVM.Int type.degree} (h : operands ⊒ operands')
     (hRes : Binary_Field.result? binaryFieldOp properties type operands = some res) :
     ∃ res', Binary_Field.result? binaryFieldOp properties type operands' = some res' ∧
       res ⊒ res' := by
-  cases binaryFieldOp <;> simp only [Binary_Field.result?] at hRes ⊢ <;> grind
+  cases binaryFieldOp <;> simp only [Binary_Field.result?] at hRes ⊢ <;>
+    grind [→ Binary_Field.binaryOp?_monotone]
 
 /-- Every `binary_field` opcode is monotone in its operands and its memory. -/
 instance binary_field_monotone (binaryFieldOp : Binary_Field) :

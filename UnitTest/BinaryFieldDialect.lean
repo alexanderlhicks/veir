@@ -2,13 +2,15 @@ import Veir.Dialects.ResultsConform
 import Veir.Dialects.Monotonicity
 import Veir.Verifier
 import Veir.Interpreter.Evaluate
+import Veir.Dialects.BinaryField.Lemmas
 
 /-!
 # Tests of the `binary_field` dialect
 
-The flags of the operations, the `exponent` property of `pow`, the interpreter on `constant`, and
-the axioms of the instances of the opcodes. The verifier checks that the value of a constant is
-normalized for its width and that its degree is at most 16777215.
+The flags of the operations, the `exponent` property of `pow`, the interpreter on `constant`, on
+poison and on operands that the verifier rejects, and the axioms of the instances of the opcodes.
+The verifier checks that the value of a constant is normalized for its width and that its degree
+is at most 16777215.
 -/
 
 namespace Veir
@@ -71,6 +73,59 @@ def foldBinaryFieldConstant (width : Nat) : Interp (Array RuntimeValue) :=
   | .ok results => results == #[.int 16777215 (.val 1#16777215)]
   | _ => false
 #guard ([16777216, 2 ^ 32, 10 ^ 11] : List Nat).all (foldBinaryFieldConstant · |>.isFail)
+
+/-- The results of `op` on `operands` with the result type `type`, or `none` if it fails. -/
+def binaryFieldResults? (op : Binary_Field) (properties : propertiesOf (OpCode.binary_field op))
+    (operands : Array RuntimeValue) (type : TypeAttr := BinaryFieldType.mk 8 0x1b#8) :
+    Option (Array RuntimeValue) :=
+  match foldEvaluate (.binary_field op) properties #[type] operands with
+  | .ok results => some results
+  | _ => none
+
+/-- An element of `!binary_field.elem<8, f>`. -/
+def binaryFieldElement (value : BitVec 8) : RuntimeValue := .int 8 (.val value)
+
+/-- The poison value of `!binary_field.elem<8, f>`. -/
+def binaryFieldPoison : RuntimeValue := .int 8 .poison
+
+-- An operation with a poison operand returns poison.
+#guard binaryFieldResults? .add () #[binaryFieldPoison, binaryFieldElement 0x83] =
+  some #[binaryFieldPoison]
+#guard binaryFieldResults? .add () #[binaryFieldElement 0x57, binaryFieldPoison] =
+  some #[binaryFieldPoison]
+#guard binaryFieldResults? .mul () #[binaryFieldPoison, binaryFieldPoison] =
+  some #[binaryFieldPoison]
+-- An operation fails on an operand of another bitwidth or of another kind, on one or three
+-- operands, and on a result type that is not a binary-field type.
+#guard binaryFieldResults? .add () #[binaryFieldElement 0x57, .int 16 (.val 0x83)] = none
+#guard binaryFieldResults? .mul () #[.reg ⟨0x57⟩, binaryFieldElement 0x83] = none
+#guard binaryFieldResults? .add () #[binaryFieldElement 0x57] = none
+#guard binaryFieldResults? .mul ()
+  #[binaryFieldElement 0x57, binaryFieldElement 0x83, binaryFieldElement 0x02] = none
+#guard binaryFieldResults? .add () #[binaryFieldElement 0x57, binaryFieldElement 0x83]
+  (IntegerType.signless 8) = none
+
+-- The hypotheses of the equations of `add` and `mul` hold at `!binary_field.elem<8, 0x1b>`, and
+-- the equations give the sum 0x57 + 0x83 = 0xd4 and the product 0x57 * 0x83 = 0xc1.
+example (mem : MemoryState) :
+    interpretOp' (.binary_field .add) () #[.of BinaryFieldType ⟨8, 0x1b#8⟩]
+        #[.int 8 (.val 0x57#8), .int 8 (.val 0x83#8)] #[] mem =
+      .ok (#[.int 8 (.val 0xd4#8)], mem, none) := by
+  rw [interpretOp'_binary_field_add (type := ⟨8, 0x1b#8⟩) _ _ (by decide),
+    Data.LLVM.Int.map₂_val]
+  simp only [Interp.ok.injEq, Prod.mk.injEq, Array.mk.injEq, List.cons.injEq,
+    RuntimeValue.int.injEq, heq_eq_eq, Data.LLVM.Int.val.injEq, and_true, true_and]
+  decide
+
+example (mem : MemoryState) :
+    interpretOp' (.binary_field .mul) () #[.of BinaryFieldType ⟨8, 0x1b#8⟩]
+        #[.int 8 (.val 0x57#8), .int 8 (.val 0x83#8)] #[] mem =
+      .ok (#[.int 8 (.val 0xc1#8)], mem, none) := by
+  rw [interpretOp'_binary_field_mul (type := ⟨8, 0x1b#8⟩) _ _ (by decide),
+    Data.LLVM.Int.map₂_val]
+  simp only [Interp.ok.injEq, Prod.mk.injEq, Array.mk.injEq, List.cons.injEq,
+    RuntimeValue.int.injEq, heq_eq_eq, Data.LLVM.Int.val.injEq, and_true, true_and]
+  decide
 
 /-! ## Axioms -/
 

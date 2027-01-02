@@ -6,6 +6,7 @@ public import Veir.Verifier.Basic
 public import Veir.Dialects.BinaryField.Properties
 public import Veir.Interpreter.RuntimeValue.Basic
 public import Veir.Interpreter.Interp
+public import Veir.Data.BinaryField.Basic
 meta import Veir.Meta.OpCode
 
 /-!
@@ -13,14 +14,17 @@ meta import Veir.Meta.OpCode
 
 The operations on the elements of a type `!binary_field.elem<n, f>`, the ring
 `GF(2)[x]/(x^n + f)`. `constant` has no operands, and its `value` of type `i<n>` holds the
-coefficients of the element that it returns. `add` and `mul` take two elements of one type, and
-`square`, `inv` and `pow` take one element. Each of these five operations returns an element of
-the type of its operands. `pow` has an `exponent` of type `ui64`. This file defines the opcodes,
-their flags, their verifier and their interpreter. The verifier accepts the types of degree 1 to
-`Binary_Field.maxDegree`. A runtime value of the type is an integer of bitwidth `n` whose bit
-`i` is the coefficient of `x^i`, or poison. The interpreter also fails on a degree above
-`Binary_Field.maxDegree`, since a caller can run it without the verifier. It has an arm for
-`constant` and fails on the other operations.
+coefficients of the element that it returns. `add` and `mul` take two elements of one type and
+return their sum and their product. `square`, `inv` and `pow` take one element. Each of these
+five operations returns an element of the type of its operands. `pow` has an `exponent` of type
+`ui64`.
+
+This file defines the opcodes, their flags, their verifier and their interpreter. A runtime value
+of the type is an integer of bitwidth `n` whose bit `i` is the coefficient of `x^i`, or poison.
+The verifier accepts the types of degree 1 to `Binary_Field.maxDegree`. The interpreter fails on
+a larger degree as well, since a caller can run it without the verifier. It has arms for
+`constant`, `add` and `mul`, and fails on `square`, `inv` and `pow`. The arms of `add` and `mul`
+compute with `Veir.Data.BinaryField`.
 -/
 
 open Veir.Data
@@ -32,13 +36,13 @@ public section
 /-- The opcodes of the `binary_field` dialect. -/
 @[opcodes]
 inductive Binary_Field where
-/-- Two operands and one result, all of one binary-field type. -/
+/-- The sum of two operands. The operands and the result are of one binary-field type. -/
 | add
 /-- No operands and one result of a binary-field type. The `value` property holds the element. -/
 | constant
 /-- One operand and one result of one binary-field type. -/
 | inv
-/-- Two operands and one result, all of one binary-field type. -/
+/-- The product of two operands. The operands and the result are of one binary-field type. -/
 | mul
 /-- One operand and one result of one binary-field type. The `exponent` property holds the
 exponent. -/
@@ -204,22 +208,40 @@ def Binary_Field.verifyLocalInvariants {OpInfo : Type} [IsOpCode OpInfo]
   | .constant => op.verifyBinaryFieldConstantOp ctx opIn
 
 /--
+Apply `f` to the two operands, integers of bitwidth `n`. The result is poison if an operand is
+poison. The operation fails on any other operands.
+-/
+private def Binary_Field.binaryOp? (n : Nat) (f : BitVec n → BitVec n → BitVec n)
+    (operands : Array RuntimeValue) : Option (LLVM.Int n) := do
+  let [RuntimeValue.int n₁ lhs, RuntimeValue.int n₂ rhs] := operands.toList | none
+  if h : n₁ = n ∧ n₂ = n then
+    return LLVM.Int.map₂ f (lhs.cast h.left) (rhs.cast h.right)
+  else
+    none
+
+/--
 The result of a `binary_field` operation on the elements of `type`, or `none` if the operation
-fails. `constant` is the element whose coefficients are the low bits of its `value`. Every other
-operation fails.
+fails. `constant` is the element whose coefficients are the low bits of its `value`. `add` and
+`mul` are the functions of these names in `Data.BinaryField`, `mul` with the modulus tail of
+`type`. Their result is poison if an operand is poison. They fail if their operands are not two
+integers of bitwidth `type.degree`. `square`, `inv` and `pow` fail.
 -/
 private def Binary_Field.result? (opType : Binary_Field) (properties : propertiesOf opType)
-    (type : BinaryFieldType) (_operands : Array RuntimeValue) : Option (LLVM.Int type.degree) :=
+    (type : BinaryFieldType) (operands : Array RuntimeValue) : Option (LLVM.Int type.degree) :=
   match opType with
   | .constant => some (LLVM.Int.constant type.degree properties.value.value)
-  | .add | .inv | .mul | .pow | .square => none
+  | .add => Binary_Field.binaryOp? type.degree BinaryField.add operands
+  | .mul => Binary_Field.binaryOp? type.degree (BinaryField.mul type.modulusTail) operands
+  | .inv | .pow | .square => none
 
 /--
 Interpret a `binary_field` operation on the elements of its result type
 `!binary_field.elem<n, f>`. The operation fails unless it has exactly one result type, a
 binary-field type of a degree `n` of at most `Binary_Field.maxDegree`. The check runs before any
 arm, so no arm computes `2 ^ n` for a larger `n`. `constant` returns one integer of bitwidth `n`,
-the low `n` bits of its `value` in two's complement. Every other operation fails.
+the low `n` bits of its `value` in two's complement. `add` and `mul` return one integer of
+bitwidth `n`, the sum and the product of their two operands in `Data.BinaryField`. They return
+poison if an operand is poison. `square`, `inv` and `pow` fail.
 -/
 @[single_eq]
 def Binary_Field.interpretOp' (opType : Binary_Field) (properties : propertiesOf opType)

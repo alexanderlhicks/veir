@@ -678,6 +678,13 @@ theorem cast_self {w : Nat} (x : Int w) (h : w = w) : cast x h = x := by
   cases x <;> simp [cast]
 
 /--
+Apply `f` to the values of two integers. The result is poison if one of the integers is poison.
+-/
+def map₂ {w₁ w₂ w₃ : Nat} (f : BitVec w₁ → BitVec w₂ → BitVec w₃) : Int w₁ → Int w₂ → Int w₃
+  | val x, val y => val (f x y)
+  | _, _ => poison
+
+/--
 The ‘and’ instruction returns the bitwise logical and of its two operands.
 
 The truth table used for the ‘and’ instruction is:
