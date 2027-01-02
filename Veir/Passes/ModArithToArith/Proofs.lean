@@ -11,36 +11,37 @@ public section
 /-!
 # Correctness of the `mod_arith` to `arith` lowering
 
-Value-level correctness of the rewrites in `ModArithToArith.lean` for `mod_arith.constant` and
-`mod_arith.add`, with full reduction and without reduction.
+Value-level correctness of the rewrites in `ModArithToArith.lean` for `mod_arith.constant`,
+`mod_arith.add` and `mod_arith.sub`, with full reduction and without reduction.
 
 A type `!mod_arith.int<q : iw>` has the modulus `q` and the width `w`, and the verifier checks
 `0 < q` and `q < 2 ^ w`. Let `legalizeWidth` be the width legalization of the pass, the identity
 or `Nat.nextPowerOfTwo`. The pass stores a value in an integer of the storage width
-`s = legalizeWidth w`, and computes `add` at the intermediate width `m = legalizeWidth (w + 1)`.
-Both legalizations give `w ≤ s`, `s ≤ m` and `w < m`, and are idempotent, so the pass emits the
-divisor `q` of `arith.remui` at the width `legalizeWidth m = m`.
+`s = legalizeWidth w`, and computes `add` and `sub` at the intermediate width
+`m = legalizeWidth (w + 1)`. Both legalizations give `w ≤ s`, `s ≤ m` and `w < m`, and are
+idempotent, so the pass emits the divisor `q` of `arith.remui` at the width `legalizeWidth m = m`.
 
 Each theorem relates two terms. The first is the value of the `mod_arith` operation, computed by
 the function of `Veir.Data.ModArith` that `ModArith.interpretOp'` calls. The second composes, with
 the emitted flags, the `LLVM.Int` values that the arms of `Arith.interpretOp'` compute for the
-emitted `arith` operations. The operands of `add` have the unsigned values `a` and `b`.
+emitted `arith` operations. The operands of `add` and `sub` have the unsigned values `a` and `b`.
 Their storage integers are `a.setWidth s` and `b.setWidth s`.
 
 The terms have the widths `w` and `s`, so the theorems compare them with `LLVM.Int.toNat?`. The
-first term is not poison, so the second is not poison either. With full reduction, the theorem
-also states that the divisor of the emitted `arith.remui` is not zero or poison.
+first term is not poison, so the second is not poison either. With full reduction, the theorems
+also state that the divisor of the emitted `arith.remui` is not zero or poison.
 
-No theorem covers a poison operand. The interpreter has no semantics for
-`unrealized_conversion_cast` between a `mod_arith` and an integer type. The storage integers
-assume that this cast keeps the unsigned value. No theorem mentions the functions of the pass or
-`Arith.interpretOp'`. The match of the terms with the emitted operations and with the arms of
-`Arith.interpretOp'` rests on reading the source.
+No theorem covers a poison operand. The theorems for `sub` assume `b ≤ a + q`, which holds for
+every subtrahend below `q`. No theorem covers a subtrahend above `a + q`. The interpreter has no
+semantics for `unrealized_conversion_cast` between a `mod_arith` and an integer type. The storage
+integers assume that this cast keeps the unsigned value. No theorem mentions the functions of the
+pass or `Arith.interpretOp'`. The match of the terms with the emitted operations and with the arms
+of `Arith.interpretOp'` rests on reading the source.
 
 The pass lowers a binary operation tagged `reduction = "none"` without a reduction and does not
-check its range. `add_lowering_none` assumes that the unreduced result lies in `[0, q)`, and does
-not derive it from `ModArithRangeAnalysis`. For an operation `op` that is tagged when the analysis
-runs, the analysis result with this meaning is
+check its range. `add_lowering_none` and `sub_lowering_none` assume that the unreduced result
+lies in `[0, q)`, and do not derive it from `ModArithRangeAnalysis`. For an operation `op` that
+is tagged when the analysis runs, the analysis result with this meaning is
 `ModArithRangeAnalysis.getRange (op.getResult 0) dfCtx ≤
 ModArithRangeAnalysis.canonicalRange (op.getResult 0) irCtx`.
 -/
@@ -166,6 +167,69 @@ Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms add_lowering_none
+
+/--
+`mod_arith.sub a, b` with full reduction lowers to
+`pack (remui (subi (addi (unpack a) q) (unpack b)) q)`, computed at the intermediate width `m`,
+where `w < m`. The divisor of the `remui` is not zero or poison. The lowered value is the value of
+`mod_arith.sub` if `b ≤ a + q` (`hlo`), which holds for every `b < q`. For `b` above `a + q` the
+emitted `subi` wraps around, and the two values can differ.
+-/
+theorem sub_lowering_full (hq : 0 < q) (hqw : q < 2 ^ w) (hws : w ≤ s) (hsm : s ≤ m)
+    (hwm : w < m) (a b : BitVec w) (hlo : b.toNat ≤ a.toNat + q) :
+    LLVM.Int.isUnsignedDivisionUB (LLVM.Int.constant m q) = false ∧
+      (Data.ModArith.sub q (.val a) (.val b)).toNat? =
+        (pack (LLVM.Int.urem
+          (LLVM.Int.sub
+            (LLVM.Int.add (unpack (.val (a.setWidth s)) m hsm) (LLVM.Int.constant m q))
+            (unpack (.val (b.setWidth s)) m hsm))
+          (LLVM.Int.constant m q)) s hsm).toNat? := by
+  obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.le_of_lt hq)
+  have := Nat.pow_le_pow_right Nat.two_pos (show w + 1 ≤ m from hwm)
+  have := Nat.pow_le_pow_right Nat.two_pos hws
+  have : n < 2 ^ w := by exact_mod_cast hqw
+  refine ⟨LLVM.Int.isUnsignedDivisionUB_constant_of_pos_of_lt (by omega) (by omega), ?_⟩
+  simp only [unpack_val, LLVM.Int.add, LLVM.Int.sub, Id.run]
+  grind [LLVM.Int.constant, Data.ModArith.toNat?_sub_val, toNat?_pack_urem_val,
+    BitVec.toNat_sub_of_le, BitVec.toNat_add_of_lt, BitVec.toNat_setWidth_of_le]
+
+/--
+info: 'Veir.ModArithToArith.sub_lowering_full' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms sub_lowering_full
+
+/--
+`mod_arith.sub a, b` without reduction lowers to `pack (subi (addi (unpack a) q) (unpack b))`,
+computed at the intermediate width `m`. The lowered value is the value of `mod_arith.sub` if the
+unreduced result `a + q - b` lies in `[0, q)` (`hlo` and `hhi`), that is, if `a < b ≤ a + q`.
+-/
+theorem sub_lowering_none (hq : 0 < q) (hqw : q < 2 ^ w) (hws : w ≤ s) (hsm : s ≤ m)
+    (a b : BitVec w) (hlo : b.toNat ≤ a.toNat + q) (hhi : a.toNat + q - b.toNat < q) :
+    (Data.ModArith.sub q (.val a) (.val b)).toNat? =
+      (pack (LLVM.Int.sub
+          (LLVM.Int.add (unpack (.val (a.setWidth s)) m hsm) (LLVM.Int.constant m q))
+          (unpack (.val (b.setWidth s)) m hsm)) s hsm).toNat? := by
+  obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le (Int.le_of_lt hq)
+  have := Nat.mod_eq_of_lt (show a.toNat + n - b.toNat < n by omega)
+  have := Nat.pow_le_pow_right Nat.two_pos hws
+  have := Nat.pow_le_pow_right Nat.two_pos hsm
+  have : n < 2 ^ w := by exact_mod_cast hqw
+  -- `a + q` may wrap around at the width `m`, and subtracting `b` cancels the wrap-around.
+  have : (2 ^ m - b.toNat + (a.toNat + n) % 2 ^ m) % 2 ^ m = a.toNat + n - b.toNat := by
+    rw [Nat.add_mod_mod, show 2 ^ m - b.toNat + (a.toNat + n) =
+      a.toNat + n - b.toNat + 2 ^ m by omega, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+  simp only [unpack_val, LLVM.Int.add, LLVM.Int.sub, Id.run]
+  grind [LLVM.Int.constant, Data.ModArith.toNat?_sub_val, toNat?_pack_val,
+    BitVec.toNat_setWidth_of_le]
+
+/--
+info: 'Veir.ModArithToArith.sub_lowering_none' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms sub_lowering_none
 
 end Veir.ModArithToArith
 
