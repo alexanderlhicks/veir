@@ -5,7 +5,9 @@ module
 
 The operations of the ring `GF(2)[x]/(x^n + f)` on `BitVec n`. Bit `i` of an element is the
 coefficient of `x^i`, and `f : BitVec n` holds the coefficients of the modulus below `x^n`. The
-lemmas about them are in `Veir.Data.BinaryField.Lemmas`.
+compiler runs the recursions `mulPoly'` and `pow'` as `mulPolyTR'` and `powTR'`, in constant
+stack space, by the two `csimp` theorems of this file. The other lemmas are in
+`Veir.Data.BinaryField.Lemmas`.
 -/
 
 public section
@@ -62,6 +64,13 @@ theorem mulPoly'_eq_mulPolyTR' : @mulPoly' = @mulPolyTR' := by
   simpa [mulPolyTR', mulPoly'] using (h k (Nat.le_refl k)).symm
 
 /--
+info: 'Veir.Data.BinaryField.mulPoly'_eq_mulPolyTR'' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms mulPoly'_eq_mulPolyTR'
+
+/--
 The product of the element `a` and the polynomial `p` modulo `x^n + f`. The width `m` of `p` is
 independent of `n`, so `p` need not be reduced.
 -/
@@ -91,6 +100,45 @@ def pow' (f a : BitVec n) : Nat → Nat → BitVec n
   | k + 1, e =>
     let s := square f (pow' f a k (e / 2))
     if e % 2 = 1 then mul f s a else s
+
+/--
+`powTR' f a k e` is `pow' f a k e` in constant stack space. It reads the `k` lowest bits of `e`
+from the highest downward, with the partial power in an accumulator.
+-/
+def powTR' (f a : BitVec n) (k e : Nat) : BitVec n := go k 1#n
+where
+  /--
+  `go i acc` runs over the `i` lowest bits of `e` from the highest downward. For each bit it
+  squares the accumulator, and multiplies the square by `a` if the bit is set.
+  -/
+  go : Nat → BitVec n → BitVec n
+    | 0, acc => acc
+    | i + 1, acc =>
+      let s := square f acc
+      go i (if e.testBit i then mul f s a else s)
+
+/-- `pow'` equals `powTR'`, so the compiler runs `powTR'` for `pow'`. -/
+@[csimp]
+theorem pow'_eq_powTR' : @pow' = @powTR' := by
+  funext n f a k e
+  -- With `i` bits left, the accumulator is the power for the `k - i` bits above them.
+  have h : ∀ i ≤ k, powTR'.go f a e i (pow' f a (k - i) (e >>> i)) = pow' f a k e := by
+    intro i
+    induction i with
+    | zero => simp [powTR'.go]
+    | succ i ih =>
+      intro hi
+      rw [← ih (by omega), show k - i = k - (i + 1) + 1 by omega]
+      simp [powTR'.go, pow', Nat.shiftRight_succ, Nat.testBit_eq_decide_div_mod_eq,
+        Nat.shiftRight_eq_div_pow]
+  simpa [powTR', pow'] using (h k (Nat.le_refl k)).symm
+
+/--
+info: 'Veir.Data.BinaryField.pow'_eq_powTR'' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms pow'_eq_powTR'
 
 /--
 The power `a ^ e` by squaring, with at most `2 * (e.log2 + 1)` products. `pow f a 0 = 1` for

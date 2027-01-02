@@ -14,9 +14,10 @@ The normalization check in the verifier of `binary_field.constant` agrees with
 `IntegerAttr.isNormalized` at every positive degree. Reading the attribute dictionary of the
 properties of `binary_field.pow` returns those properties. The attribute of the `exponent`
 property is normalized for its type `ui64` at every exponent. The interpreter lemmas give the
-result of `binary_field.constant`, `add` and `mul` at a degree of at most `Binary_Field.maxDegree`.
-The lemmas of `add` and `mul` take two operands of the result type. Every operation fails at a
-larger degree. `add` and `mul` do not depend on the order of their operands.
+result of each `binary_field` operation at a degree of at most `Binary_Field.maxDegree`. The
+lemmas of `add` and `mul` take two operands of the result type, and those of `square`, `inv` and
+`pow` take one. Every operation fails at a larger degree. `add` and `mul` do not depend on the
+order of their operands.
 -/
 
 public section
@@ -89,7 +90,7 @@ variable {n : Nat} {type : BinaryFieldType} {operands : Array RuntimeValue}
 /- The simp set evaluates the interpreter and reads the result type, which the statements keep in
 the form `TypeAttr.of`. -/
 attribute [local simp] interpretOp' Binary_Field.interpretOp' Binary_Field.result?
-  Binary_Field.binaryOp? TypeAttr.of_def Attribute.of_def IsAttr.inject
+  Binary_Field.binaryOp? Binary_Field.unaryOp? TypeAttr.of_def Attribute.of_def IsAttr.inject
 attribute [-simp] Attribute.binaryFieldType_eq_of
 
 /--
@@ -162,6 +163,67 @@ Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms interpretOp'_binary_field_mul
+
+/--
+At a degree of at most `Binary_Field.maxDegree`, `binary_field.square` returns the square of its
+operand, and poison if the operand is poison.
+-/
+theorem interpretOp'_binary_field_square (a : LLVM.Int type.degree)
+    (h : type.degree ≤ Binary_Field.maxDegree) :
+    interpretOp' (.binary_field .square) () #[.of BinaryFieldType type] #[.int type.degree a]
+        blockOperands mem layout =
+      .ok (#[.int type.degree (LLVM.Int.map (BinaryField.square type.modulusTail) a)], mem,
+        none) := by
+  simp [Nat.not_lt.mpr h]
+
+/--
+info: 'Veir.interpretOp'_binary_field_square' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interpretOp'_binary_field_square
+
+/--
+At a degree `n` of at most `Binary_Field.maxDegree`, `binary_field.inv` returns
+`Data.BinaryField.inv` of its operand `a`: the power `a ^ (2 ^ n - 2)`, and `0` at `0`. The
+result is poison if the operand is poison. If the result type is `!binary_field.elem<n, f>` and
+`x^n + f` is irreducible, that power is the inverse of every `a ≠ 0`. This theorem does not state
+that, and this Lean module does not prove it.
+-/
+theorem interpretOp'_binary_field_inv (a : LLVM.Int type.degree)
+    (h : type.degree ≤ Binary_Field.maxDegree) :
+    interpretOp' (.binary_field .inv) () #[.of BinaryFieldType type] #[.int type.degree a]
+        blockOperands mem layout =
+      .ok (#[.int type.degree (LLVM.Int.map (BinaryField.inv type.modulusTail) a)], mem,
+        none) := by
+  simp [Nat.not_lt.mpr h]
+
+/--
+info: 'Veir.interpretOp'_binary_field_inv' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interpretOp'_binary_field_inv
+
+/--
+At a degree of at most `Binary_Field.maxDegree`, `binary_field.pow` returns the power of its
+operand with the `exponent` of the operation as a natural number. The result is poison if the
+operand is poison.
+-/
+theorem interpretOp'_binary_field_pow (properties : BinaryFieldPowProperties)
+    (a : LLVM.Int type.degree) (h : type.degree ≤ Binary_Field.maxDegree) :
+    interpretOp' (.binary_field .pow) properties #[.of BinaryFieldType type]
+        #[.int type.degree a] blockOperands mem layout =
+      .ok (#[.int type.degree (LLVM.Int.map
+        (BinaryField.pow type.modulusTail · properties.exponent.toNat) a)], mem, none) := by
+  simp [Nat.not_lt.mpr h]
+
+/--
+info: 'Veir.interpretOp'_binary_field_pow' depends on axioms: [propext, Classical.choice,
+Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interpretOp'_binary_field_pow
 
 /-- `binaryOp?` of a commutative function does not depend on the order of the operands. -/
 private theorem Binary_Field.binaryOp?_comm {f : BitVec n → BitVec n → BitVec n}

@@ -15,16 +15,17 @@ meta import Veir.Meta.OpCode
 The operations on the elements of a type `!binary_field.elem<n, f>`, the ring
 `GF(2)[x]/(x^n + f)`. `constant` has no operands, and its `value` of type `i<n>` holds the
 coefficients of the element that it returns. `add` and `mul` take two elements of one type and
-return their sum and their product. `square`, `inv` and `pow` take one element. Each of these
-five operations returns an element of the type of its operands. `pow` has an `exponent` of type
-`ui64`.
+return their sum and their product. `square`, `inv` and `pow` take one element `a` and return
+`a ^ 2`, `a ^ (2 ^ n - 2)` and `a ^ e`, where `e` is the `exponent` of `pow`, of type `ui64`.
+`inv` returns `0` at `0`. If `x^n + f` is irreducible, `a ^ (2 ^ n - 2)` is the inverse of every
+`a ≠ 0`. This Lean module does not prove that. Each of these five operations returns an element
+of the type of its operands.
 
 This file defines the opcodes, their flags, their verifier and their interpreter. A runtime value
 of the type is an integer of bitwidth `n` whose bit `i` is the coefficient of `x^i`, or poison.
 The verifier accepts the types of degree 1 to `Binary_Field.maxDegree`. The interpreter fails on
-a larger degree as well, since a caller can run it without the verifier. It has arms for
-`constant`, `add` and `mul`, and fails on `square`, `inv` and `pow`. The arms of `add` and `mul`
-compute with `Veir.Data.BinaryField`.
+a larger degree as well, since a caller can run it without the verifier. Its arms of `add`,
+`mul`, `square`, `inv` and `pow` compute with `Veir.Data.BinaryField`.
 -/
 
 open Veir.Data
@@ -40,14 +41,16 @@ inductive Binary_Field where
 | add
 /-- No operands and one result of a binary-field type. The `value` property holds the element. -/
 | constant
-/-- One operand and one result of one binary-field type. -/
+/-- The power `a ^ (2 ^ n - 2)` of the operand `a` of a type `!binary_field.elem<n, f>`, and `0`
+at `0`. If `x^n + f` is irreducible, that power is the inverse of every `a ≠ 0`. This Lean module
+does not prove that. The operand and the result are of one binary-field type. -/
 | inv
 /-- The product of two operands. The operands and the result are of one binary-field type. -/
 | mul
-/-- One operand and one result of one binary-field type. The `exponent` property holds the
-exponent. -/
+/-- The power of the operand with the exponent that the `exponent` property holds. The operand
+and the result are of one binary-field type. -/
 | pow
-/-- One operand and one result of one binary-field type. -/
+/-- The square of the operand. The operand and the result are of one binary-field type. -/
 | square
 deriving Inhabited, Repr, Hashable, DecidableEq
 
@@ -208,6 +211,15 @@ def Binary_Field.verifyLocalInvariants {OpInfo : Type} [IsOpCode OpInfo]
   | .constant => op.verifyBinaryFieldConstantOp ctx opIn
 
 /--
+Apply `f` to the one operand, an integer of bitwidth `n`. The result is poison if the operand is
+poison. The operation fails on any other operands.
+-/
+private def Binary_Field.unaryOp? (n : Nat) (f : BitVec n → BitVec n)
+    (operands : Array RuntimeValue) : Option (LLVM.Int n) := do
+  let [RuntimeValue.int n' operand] := operands.toList | none
+  if h : n' = n then return LLVM.Int.map f (operand.cast h) else none
+
+/--
 Apply `f` to the two operands, integers of bitwidth `n`. The result is poison if an operand is
 poison. The operation fails on any other operands.
 -/
@@ -221,10 +233,12 @@ private def Binary_Field.binaryOp? (n : Nat) (f : BitVec n → BitVec n → BitV
 
 /--
 The result of a `binary_field` operation on the elements of `type`, or `none` if the operation
-fails. `constant` is the element whose coefficients are the low bits of its `value`. `add` and
-`mul` are the functions of these names in `Data.BinaryField`, `mul` with the modulus tail of
-`type`. Their result is poison if an operand is poison. They fail if their operands are not two
-integers of bitwidth `type.degree`. `square`, `inv` and `pow` fail.
+fails. `constant` is the element whose coefficients are the low bits of its `value`. `add`,
+`mul`, `square`, `inv` and `pow` are the functions of these names in `Data.BinaryField`. The last
+four take the modulus tail of `type`, and `pow` takes its `exponent` as a natural number. Their
+result is poison if an operand is poison. `add` and `mul` fail if their operands are not two
+integers of bitwidth `type.degree`. `square`, `inv` and `pow` fail if their operands are not one
+such integer.
 -/
 private def Binary_Field.result? (opType : Binary_Field) (properties : propertiesOf opType)
     (type : BinaryFieldType) (operands : Array RuntimeValue) : Option (LLVM.Int type.degree) :=
@@ -232,7 +246,11 @@ private def Binary_Field.result? (opType : Binary_Field) (properties : propertie
   | .constant => some (LLVM.Int.constant type.degree properties.value.value)
   | .add => Binary_Field.binaryOp? type.degree BinaryField.add operands
   | .mul => Binary_Field.binaryOp? type.degree (BinaryField.mul type.modulusTail) operands
-  | .inv | .pow | .square => none
+  | .square => Binary_Field.unaryOp? type.degree (BinaryField.square type.modulusTail) operands
+  | .inv => Binary_Field.unaryOp? type.degree (BinaryField.inv type.modulusTail) operands
+  | .pow =>
+    Binary_Field.unaryOp? type.degree
+      (BinaryField.pow type.modulusTail · properties.exponent.toNat) operands
 
 /--
 Interpret a `binary_field` operation on the elements of its result type
@@ -240,8 +258,10 @@ Interpret a `binary_field` operation on the elements of its result type
 binary-field type of a degree `n` of at most `Binary_Field.maxDegree`. The check runs before any
 arm, so no arm computes `2 ^ n` for a larger `n`. `constant` returns one integer of bitwidth `n`,
 the low `n` bits of its `value` in two's complement. `add` and `mul` return one integer of
-bitwidth `n`, the sum and the product of their two operands in `Data.BinaryField`. They return
-poison if an operand is poison. `square`, `inv` and `pow` fail.
+bitwidth `n`, the sum and the product of their two operands in `Data.BinaryField`. `square`, `inv`
+and `pow` return one integer of bitwidth `n`. For the operand `a`, they return the powers `a ^ 2`,
+`a ^ (2 ^ n - 2)` with `0` at `0`, and `a ^ e` for the `exponent` `e`. Each of the five returns
+poison if an operand is poison.
 -/
 @[single_eq]
 def Binary_Field.interpretOp' (opType : Binary_Field) (properties : propertiesOf opType)
