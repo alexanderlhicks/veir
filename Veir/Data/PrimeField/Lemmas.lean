@@ -16,7 +16,7 @@ The `simp` set `prime_field` holds core's `Fin.val_add`, `Fin.val_sub`, `Fin.val
 `simp [prime_field]`, and pass the lemmas to `grind`, for example `grind [ofInt_pow, val_ofInt]`.
 
 The section on powers in `Fin r` proves facts for `IsPrime.of_pocklington`: the exponents `m` with
-`y ^ m = 1` are closed under `Nat.gcd`, and the least positive one is below `r`.
+`y ^ m = 1` are closed under `Nat.gcd`, and for `1 < r` the least positive one is below `r`.
 -/
 
 public section
