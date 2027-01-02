@@ -59,6 +59,19 @@ namespace Veir
 #guard (foldEvaluate (.binary_field .constant) (⟨⟨1, .signless 8⟩⟩ : BinaryFieldConstantProperties)
   #[BinaryFieldType.mk 8 0x1b#8, BinaryFieldType.mk 8 0x1b#8] #[]).isFail
 
+/-- Run `foldEvaluate` on a `binary_field.constant` of value 1 and type
+`!binary_field.elem<width, 0x0>`. The tail `0x0` is built with `ofNatLT`, as the parser does. -/
+def foldBinaryFieldConstant (width : Nat) : Interp (Array RuntimeValue) :=
+  foldEvaluate (.binary_field .constant) (⟨⟨1, .signless width⟩⟩ : BinaryFieldConstantProperties)
+    #[BinaryFieldType.mk width (.ofNatLT 0 (Nat.two_pow_pos width))] #[]
+
+-- `foldEvaluate` runs `constant` at degree 16777215. It fails at the degrees 16777216, 2^32 and
+-- 10^11, which the verifier rejects. It does not compute `2 ^ n`, which panics at 2^32 and 10^11.
+#guard match foldBinaryFieldConstant 16777215 with
+  | .ok results => results == #[.int 16777215 (.val 1#16777215)]
+  | _ => false
+#guard ([16777216, 2 ^ 32, 10 ^ 11] : List Nat).all (foldBinaryFieldConstant · |>.isFail)
+
 /-! ## Axioms -/
 
 -- The `ResultsConform` and `InterpretOp'Monotone` instances of the opcodes depend only on the

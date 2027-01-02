@@ -18,8 +18,9 @@ coefficients of the element that it returns. `add` and `mul` take two elements o
 the type of its operands. `pow` has an `exponent` of type `ui64`. This file defines the opcodes,
 their flags, their verifier and their interpreter. The verifier accepts the types of degree 1 to
 `Binary_Field.maxDegree`. A runtime value of the type is an integer of bitwidth `n` whose bit
-`i` is the coefficient of `x^i`, or poison. The interpreter has an arm for `constant` and fails
-on the other operations.
+`i` is the coefficient of `x^i`, or poison. The interpreter also fails on a degree above
+`Binary_Field.maxDegree`, since a caller can run it without the verifier. It has an arm for
+`constant` and fails on the other operations.
 -/
 
 open Veir.Data
@@ -106,11 +107,13 @@ instance : IsOpCode Binary_Field where
   toAttrDict := Binary_Field.toAttrDict
 
 /--
-The largest degree of a binary-field type that the `binary_field` operations accept,
-`2 ^ 24 - 1`. The `value` of `constant` has type `i<n>` at degree `n`, and MLIR integer types
-have a width of at most `2 ^ 24 - 1`. The interpreter represents an element of degree `n` as an
-integer of bitwidth `n`.
+The largest degree of a binary-field type that the verifier and the interpreter of the
+`binary_field` operations accept, `2 ^ 24 - 1`. The `value` of `constant` has type `i<n>` at
+degree `n`, and MLIR integer types have a width of at most `2 ^ 24 - 1`. The interpreter
+represents an element of degree `n` as an integer of bitwidth `n`. It fails on a larger degree
+before it computes `2 ^ n`.
 -/
+@[expose]
 def Binary_Field.maxDegree : Nat :=
   2 ^ 24 - 1
 
@@ -214,8 +217,9 @@ private def Binary_Field.result? (opType : Binary_Field) (properties : propertie
 /--
 Interpret a `binary_field` operation on the elements of its result type
 `!binary_field.elem<n, f>`. The operation fails unless it has exactly one result type, a
-binary-field type. `constant` returns one integer of bitwidth `n`, the low `n` bits of its `value`
-in two's complement. Every other operation fails.
+binary-field type of a degree `n` of at most `Binary_Field.maxDegree`. The check runs before any
+arm, so no arm computes `2 ^ n` for a larger `n`. `constant` returns one integer of bitwidth `n`,
+the low `n` bits of its `value` in two's complement. Every other operation fails.
 -/
 @[single_eq]
 def Binary_Field.interpretOp' (opType : Binary_Field) (properties : propertiesOf opType)
@@ -223,6 +227,7 @@ def Binary_Field.interpretOp' (opType : Binary_Field) (properties : propertiesOf
     (_blockOperands : Array BlockPtr) :
     Interp (Array RuntimeValue × Option ControlFlowAction) := do
   let [⟨.binaryFieldType type, _⟩] := resultTypes.toList | none
+  if type.degree > Binary_Field.maxDegree then none
   let result ← Binary_Field.result? opType properties type operands
   return (#[.int type.degree result], none)
 

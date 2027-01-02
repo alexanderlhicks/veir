@@ -11,8 +11,9 @@ import all Veir.IR.Attribute
 The normalization check in the verifier of `binary_field.constant` agrees with
 `IntegerAttr.isNormalized` at every positive degree. Reading the attribute dictionary of the
 properties of `binary_field.pow` returns those properties. The attribute of the `exponent`
-property is normalized for its type `ui64` at every exponent. The interpreter lemma gives the
-result of `binary_field.constant`.
+property is normalized for its type `ui64` at every exponent. The interpreter lemmas give the
+result of `binary_field.constant` at a degree of at most `Binary_Field.maxDegree`. Every
+operation fails at a larger degree.
 -/
 
 public section
@@ -89,15 +90,16 @@ attribute [local simp] interpretOp' Binary_Field.interpretOp' Binary_Field.resul
 attribute [-simp] Attribute.binaryFieldType_eq_of
 
 /--
-`binary_field.constant` returns the element whose coefficients are the low bits of its `value` in
-two's complement.
+At a degree of at most `Binary_Field.maxDegree`, `binary_field.constant` returns the element whose
+coefficients are the low bits of its `value` in two's complement.
 -/
-theorem interpretOp'_binary_field_constant (properties : BinaryFieldConstantProperties) :
+theorem interpretOp'_binary_field_constant (properties : BinaryFieldConstantProperties)
+    (h : type.degree ≤ Binary_Field.maxDegree) :
     interpretOp' (.binary_field .constant) properties #[.of BinaryFieldType type] operands
         blockOperands mem layout =
       .ok (#[.int type.degree (LLVM.Int.constant type.degree properties.value.value)], mem,
         none) := by
-  simp
+  simp [Nat.not_lt.mpr h]
 
 /--
 info: 'Veir.interpretOp'_binary_field_constant' depends on axioms: [propext, Classical.choice,
@@ -105,6 +107,21 @@ Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms interpretOp'_binary_field_constant
+
+/-- Every `binary_field` operation fails at a degree above `Binary_Field.maxDegree`. -/
+theorem interpretOp'_binary_field_eq_fail_of_maxDegree_lt (op : Binary_Field)
+    (properties : propertiesOf (OpCode.binary_field op))
+    (h : Binary_Field.maxDegree < type.degree) :
+    interpretOp' (.binary_field op) properties #[.of BinaryFieldType type] operands blockOperands
+      mem layout = .fail none := by
+  simp [h]
+
+/--
+info: 'Veir.interpretOp'_binary_field_eq_fail_of_maxDegree_lt' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms interpretOp'_binary_field_eq_fail_of_maxDegree_lt
 
 end Veir
 
