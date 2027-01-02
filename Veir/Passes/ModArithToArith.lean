@@ -119,12 +119,19 @@ def emitFullReduction (legalizeWidth : Nat → Nat) (rewriter : PatternRewriter 
   return (rewriter, r)
 
 /-- Barrett reduction: approximate `⌊r / modulus⌋` with a precomputed reciprocal
-    `mu = ⌊2^(2*k) / modulus⌋` (`k = ceil(log2 modulus)`) via widen → multiply → shift → truncate,
-    instead of emitting a runtime division. Note: this is the plain reciprocal-multiply approximation
-    with a single correction step.
+    `mu = ⌊2^width / modulus⌋` for the intermediate width `width` via widen → multiply → shift →
+    truncate, instead of emitting a runtime division. Note: this is the plain reciprocal-multiply
+    approximation with a single correction step.
+
+    Let `0 < modulus < 2^width`. Every `r` of the intermediate width is below `2^width`, so the
+    approximation `⌊r * mu / 2^width⌋` is `⌊r / modulus⌋` or one less, and the result is
+    `r mod modulus`. Let `k` be the bit width of `modulus - 1`, at least 1. Then
+    `2^(k-1) ≤ modulus`, so `mu` is at most `2^(width - k + 1)` and `r * mu` fits
+    `2 * width - k + 1` bits. This width is above `width`, because `k ≤ width`, and `bw`, its
+    legalized width, is not smaller.
 
     func reduce(r uint) uint {
-    reduced := (r * mu) >> k
+    reduced := (r * mu) >> width
     r := r - reduced * q
     if r >= q {
         r := r - q
@@ -135,28 +142,24 @@ def emitFullReduction (legalizeWidth : Nat → Nat) (rewriter : PatternRewriter 
 def emitBarrettReduction (legalizeWidth : Nat → Nat) (rewriter : PatternRewriter OpCode)
     (r : ValuePtr) (modulus : Int) (width : Nat) (ip : InsertPoint) :
     Option (PatternRewriter OpCode × ValuePtr) := do
-  let k : Nat := (modulus - 1).toNat.log2 + 1     -- ceil(log2 modulus)
-  let shift : Nat := 2 * k
+  let k : Nat := (modulus - 1).toNat.log2 + 1     -- ceil(log2 modulus), and 1 for modulus 1
+  let shift : Nat := width
   let mu : Int := (2 ^ shift) / modulus           -- floor(2^shift / modulus)
-  let bw := legalizeWidth (max width (3 * k))     -- width required for r * mu
+  let bw := legalizeWidth (2 * width - k + 1)     -- width required for r * mu
   let ty : TypeAttr := IntegerType.signless bw
   let ty_i1 : TypeAttr := IntegerType.signless 1
 
-  -- extend if needed
-  let (rewriter, r) ←
-    if bw > width then
-      let (rewriter, ext) ← rewriter.createOp! (.arith .extui)
-        #[ty] #[r] #[] #[] { nneg := false } (some ip)
-      pure (rewriter, (ext.getResult 0 : ValuePtr))
-    else
-      pure (rewriter, r)
+  -- extend to bw, which is above width
+  let (rewriter, ext) ← rewriter.createOp! (.arith .extui)
+    #[ty] #[r] #[] #[] { nneg := false } (some ip)
+  let r : ValuePtr := ext.getResult 0
 
   let (rewriter, q) ← emitArithConstant rewriter modulus bw ip
   let (rewriter, m) ← emitArithConstant rewriter mu bw ip
   let (rewriter, sh) ← emitArithConstant rewriter shift bw ip
 
 
-  -- reduced := (r * m) >> shift // (r * m) should be at most 2^(2*bw) - 1, so we can safely truncate to width bits after the shift
+  -- reduced := (r * m) >> shift // (r * m) is below 2^(2*width-k+1), so it fits bw bits
   let (rewriter, product) ← rewriter.createOp! (.arith .muli)
     #[ty] #[r, m] #[] #[] { attr := { nsw := false, nuw := true } } (some ip)
   let (rewriter, reduced) ← rewriter.createOp! (.arith .shrui)
@@ -181,14 +184,11 @@ def emitBarrettReduction (legalizeWidth : Nat → Nat) (rewriter : PatternRewrit
     #[ty] #[corr.getResult 0, sub.getResult 0, remainder.getResult 0] #[] #[] ()
     (some ip)
 
-  -- truncate if needed
-  if bw > width then
-    let (rewriter, narrowed) ← rewriter.createOp! (.arith .trunci)
-      #[IntegerType.signless width] #[result.getResult 0] #[] #[]
-      { attr := { nsw := false, nuw := true } } (some ip)
-    return (rewriter, (narrowed.getResult 0 : ValuePtr))
-  else
-    return (rewriter, (result.getResult 0 : ValuePtr))
+  -- truncate back to width
+  let (rewriter, narrowed) ← rewriter.createOp! (.arith .trunci)
+    #[IntegerType.signless width] #[result.getResult 0] #[] #[]
+    { attr := { nsw := false, nuw := true } } (some ip)
+  return (rewriter, (narrowed.getResult 0 : ValuePtr))
 
 def getReductionKind (rewriter : PatternRewriter OpCode) (op : OperationPtr)
     (opInBounds : op.InBounds rewriter.ctx.raw) : Option ReductionKind := do

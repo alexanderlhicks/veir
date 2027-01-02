@@ -31,18 +31,18 @@
     // CHECK-NEXT:   [[B_INT:%.*]] = "builtin.unrealized_conversion_cast"([[B]]) : (!mod_arith.int<12289 : i32>) -> i32
     // CHECK-NEXT:   [[B_EXT:%.*]] = "arith.extui"([[B_INT]]) : (i32) -> i33
     // CHECK-NEXT:   [[ADD1:%.*]] = "arith.addi"([[ADD0_EXT]], [[B_EXT]]) : (i33, i33) -> i33
-    // CHECK-NEXT:   [[ADD1_WIDE:%.*]] = "arith.extui"([[ADD1]]) : (i33) -> i42
-    // CHECK-NEXT:   [[BQ:%.*]] = "arith.constant"() <{"value" = 12289 : i42}> : () -> i42
-    // CHECK-NEXT:   [[BMU:%.*]] = "arith.constant"() <{"value" = 21843 : i42}> : () -> i42
-    // CHECK-NEXT:   [[BSHIFT:%.*]] = "arith.constant"() <{"value" = 28 : i42}> : () -> i42
-    // CHECK-NEXT:   [[BPRODUCT:%.*]] = "arith.muli"([[ADD1_WIDE]], [[BMU]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i42, i42) -> i42
-    // CHECK-NEXT:   [[BREDUCED:%.*]] = "arith.shrui"([[BPRODUCT]], [[BSHIFT]]) : (i42, i42) -> i42
-    // CHECK-NEXT:   [[BREDUCED_Q:%.*]] = "arith.muli"([[BREDUCED]], [[BQ]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i42, i42) -> i42
-    // CHECK-NEXT:   [[BREM:%.*]] = "arith.subi"([[ADD1_WIDE]], [[BREDUCED_Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i42, i42) -> i42
-    // CHECK-NEXT:   [[BGE:%.*]] = "arith.cmpi"([[BREM]], [[BQ]]) <{"predicate" = 9 : i64}> : (i42, i42) -> i1
-    // CHECK-NEXT:   [[BREM_Q:%.*]] = "arith.subi"([[BREM]], [[BQ]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i42, i42) -> i42
-    // CHECK-NEXT:   [[BSELECT:%.*]] = "arith.select"([[BGE]], [[BREM_Q]], [[BREM]]) : (i1, i42, i42) -> i42
-    // CHECK-NEXT:   [[BTRUNC:%.*]] = "arith.trunci"([[BSELECT]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i42) -> i33
+    // CHECK-NEXT:   [[ADD1_WIDE:%.*]] = "arith.extui"([[ADD1]]) : (i33) -> i53
+    // CHECK-NEXT:   [[BQ:%.*]] = "arith.constant"() <{"value" = 12289 : i53}> : () -> i53
+    // CHECK-NEXT:   [[BMU:%.*]] = "arith.constant"() <{"value" = 698993 : i53}> : () -> i53
+    // CHECK-NEXT:   [[BSHIFT:%.*]] = "arith.constant"() <{"value" = 33 : i53}> : () -> i53
+    // CHECK-NEXT:   [[BPRODUCT:%.*]] = "arith.muli"([[ADD1_WIDE]], [[BMU]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i53, i53) -> i53
+    // CHECK-NEXT:   [[BREDUCED:%.*]] = "arith.shrui"([[BPRODUCT]], [[BSHIFT]]) : (i53, i53) -> i53
+    // CHECK-NEXT:   [[BREDUCED_Q:%.*]] = "arith.muli"([[BREDUCED]], [[BQ]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i53, i53) -> i53
+    // CHECK-NEXT:   [[BREM:%.*]] = "arith.subi"([[ADD1_WIDE]], [[BREDUCED_Q]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i53, i53) -> i53
+    // CHECK-NEXT:   [[BGE:%.*]] = "arith.cmpi"([[BREM]], [[BQ]]) <{"predicate" = 9 : i64}> : (i53, i53) -> i1
+    // CHECK-NEXT:   [[BREM_Q:%.*]] = "arith.subi"([[BREM]], [[BQ]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i53, i53) -> i53
+    // CHECK-NEXT:   [[BSELECT:%.*]] = "arith.select"([[BGE]], [[BREM_Q]], [[BREM]]) : (i1, i53, i53) -> i53
+    // CHECK-NEXT:   [[BTRUNC:%.*]] = "arith.trunci"([[BSELECT]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i53) -> i33
     // CHECK-NEXT:   [[ADD1_TRUNC:%.*]] = "arith.trunci"([[BTRUNC]]) <{"overflowFlags" = #arith.overflow<nuw>}> : (i33) -> i32
     // CHECK-NEXT:   [[ADD1_MOD:%.*]] = "builtin.unrealized_conversion_cast"([[ADD1_TRUNC]]) : (i32) -> !mod_arith.int<12289 : i32>
     // CHECK-NEXT:   [[ADD1_INT:%.*]] = "builtin.unrealized_conversion_cast"([[ADD1_MOD]]) : (!mod_arith.int<12289 : i32>) -> i32
